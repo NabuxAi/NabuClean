@@ -246,9 +246,8 @@ export function arrange(d) {
   return d;
 }
 
-export function Results({ id, d, elevated, big }) {
+export function Results({ id, d, big }) {
   const t = useT();
-  const locked = id === 'cleanup' || id === 'performance' || id === 'windows';
   if (!d.cards.length && !d.board) {
     return (
       <div class="results nothing">
@@ -262,7 +261,6 @@ export function Results({ id, d, elevated, big }) {
     <div class={`results ${big ? 'over-big' : ''} ${d.board ? 'on-board' : ''}`}>
       <div class="res-head"><h2>{d.head}</h2>{d.all && <Glass as="button" class="btn nodrag" radius={10} bezel={7} thick={9} onClick={d.all}>{d.allLabel}</Glass>}</div>
       {d.board ? <Board d={d} t={t} /> : <div class={`cards n${d.cards.length}`}>{d.cards.map((c, i) => <Card key={c.key} c={c} id={id} i={i} />)}</div>}
-      {locked && !elevated && <button class="elevate nodrag" title={t.adminWhy} onClick={() => call('Elevate').catch(fail)}><Line name="shield" size={14} />{t.adminGo}</button>}
     </div>
   );
 }

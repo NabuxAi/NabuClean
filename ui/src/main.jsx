@@ -138,7 +138,10 @@ function App() {
           <Sidebar route={route} go={go} slim={slim} badges={badges} />
           <Lights />
           <div class={`title ${slim ? 'in' : ''}`} key={title}>{title}</div>
-          <NewsPill />
+          <div class="tops">
+            {info && !sorting && !mgr && ['cleanup', 'performance', 'windows'].includes(need) && S.info && !S.info.elevated && <button class="elevate nodrag" title={t.adminWhy} onClick={() => call('Elevate').catch(fail)}><Line name="shield" size={14} />{t.adminGo}</button>}
+            <NewsPill />
+          </div>
           <button class="gear nodrag" aria-label={t.settings} onClick={() => setGear(!gear)}><Line name="gear" size={17} w={1.7} /></button>
           {isMod && !mgr && (phase === 'results' || phase === 'done') && <button class="startover nodrag" onClick={() => over(route)}><Line name={route === 'smart' ? 'restart' : t.dir === 'rtl' ? 'next' : 'back'} size={15} w={2.4} />{t.startOver}</button>}
 
@@ -148,7 +151,7 @@ function App() {
             {route === 'sort' && phase === 'intro' && !mgr && <SortPick />}
             {isMod && !mgr && route !== 'smart' && busy && <Scanning id={route} st={st} acting={phase === 'run'} texts={route === 'sort' ? sortWords(st, t.sort) : null} />}
             {sorting && info && !mgr && <SortPlan open={(g) => setMgr({ id: 'sort', group: g })} />}
-            {info && !sorting && !mgr && <Results id={need} d={info} elevated={S.info && S.info.elevated} big={need === 'sort'} key={need} />}
+            {info && !sorting && !mgr && <Results id={need} d={info} big={need === 'sort'} key={need} />}
             {route === 'lens' && phase === 'results' && !mgr && <LensMap root={st.result.path} key={st.result.path} ask={ask} remove={(l, b) => act('lens', { trash: l.map((x) => x.path), bytes: b }, l.map((x) => ({ id: x.path, name: x.name, glyph: x.dir ? 'folder' : 'doc', bytes: x.bytes })))} />}
             {route === 'sort' && phase === 'done' && !mgr && <SortDone st={st} close={() => over(route)} log={() => go('activity')} />}
             {isMod && route !== 'smart' && route !== 'sort' && phase === 'done' && !mgr && <Done id={route} st={st} close={() => (route === 'windows' ? resume : over)(route)} log={() => go('activity')} />}
