@@ -19,7 +19,7 @@ import (
 )
 
 // Version is shown in the settings and decides what counts as newer.
-var Version = "1.0.1"
+var Version = "1.1.0"
 
 // Event is what a running job tells the window.
 type Event struct {

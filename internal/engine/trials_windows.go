@@ -53,6 +53,9 @@ func tryDisk(p string) error {
 	if err := create.Find(); err != nil {
 		return err
 	}
+	if inWine() { // it is there, but ends the program
+		return windows.ERROR_CALL_NOT_IMPLEMENTED
+	}
 	var h windows.Handle
 	const all = 0x003f0000
 	if n, _, _ := create.Call(uintptr(unsafe.Pointer(&kind)), uintptr(unsafe.Pointer(u16(p))), all, 0, 0, 0, uintptr(unsafe.Pointer(&size)), 0, uintptr(unsafe.Pointer(&h))); n != 0 {

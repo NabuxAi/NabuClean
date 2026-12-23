@@ -233,9 +233,17 @@ func selfTest(out, dir string) error {
 		}
 		steps = append(steps, step{m, time.Since(t).Seconds(), ev.Error, ev.Stopped, engine.Digest(ev.Result)})
 	}
-	b, err := json.MarshalIndent(map[string]any{"info": info, "steps": steps, "laps": engine.Laps(), "trials": engine.Trials(filepath.Join(dir, "selftest"))}, "", " ")
-	if err != nil {
+	report := map[string]any{"info": info, "steps": steps, "laps": engine.Laps()}
+	write := func() error {
+		b, err := json.MarshalIndent(report, "", " ")
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(out, b, 0o600)
+	}
+	if err := write(); err != nil { // before the trials: they call parts of Windows that could take the program with them
 		return err
 	}
-	return os.WriteFile(out, b, 0o600)
+	report["trials"] = engine.Trials(filepath.Join(dir, "selftest"))
+	return write()
 }
