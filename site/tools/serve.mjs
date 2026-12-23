@@ -11,7 +11,7 @@ http.createServer((q, r) => {
   if (p === '/' || p === '/en' || p === '/fa') {
     const l = p === '/fa' ? 'fa' : 'en', D = '۰۱۲۳۴۵۶۷۸۹';
     const num = (s) => (l === 'fa' ? s.replace(/\d/g, (d) => D[d]).replace(/\./g, '٫') : s);
-    const html = fs.readFileSync(path.join(dist, `${l}.html`), 'utf8').replace(/\{(\w+)\}/g, (m, k) => (k === 'version' ? num('1.0.1') : k === 'size' ? (l === 'fa' ? '۱۹ مگابایت' : '19 MB') : k in fill ? fill[k] : m));
+    const html = fs.readFileSync(path.join(dist, `${l}.html`), 'utf8').replace(/\{(\w+)\}/g, (m, k) => (k === 'version' ? num('1.1.0') : k === 'size' ? (l === 'fa' ? '۲۲ مگابایت' : '22 MB') : k in fill ? fill[k] : m));
     r.writeHead(200, { 'content-type': type['.html'] }); r.end(html); return;
   }
   const f = path.join(dist, path.normalize(p));

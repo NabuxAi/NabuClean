@@ -3,7 +3,9 @@ import { LIVE, FILES, start, wake, root } from './stage.js';
 import { liquid } from './liquid.js';
 import './act.js';
 import './junk.js';
+import './hush.js';
 import './twins.js';
+import './heap.js';
 import './map.js';
 import './flow.js';
 
@@ -51,7 +53,7 @@ if (LIVE && !apple && !saver && 'IntersectionObserver' in window) {
 // what comes up once
 if (LIVE) {
   const io = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
-  document.querySelectorAll('.guard .side > *:not(.rows), .speed .top > *, .pair article, .center > h2, .steps li, .faq .wrap > *').forEach((e, i) => { e.dataset.in = ''; e.style.transitionDelay = `${(i % 3) * 70}ms`; io.observe(e); });
+  document.querySelectorAll('.guard .side > *:not(.rows), .speed .top > *, .plain h3, .plain dl > div, .pair article, .center > h2, .steps li, .faq .wrap > *').forEach((e, i) => { e.dataset.in = ''; e.style.transitionDelay = `${(i % 3) * 70}ms`; io.observe(e); });
 }
 
 liquid(document.querySelector('.bar-in'), { radius: 31, bezel: 18, thick: 22, blur: 7, saturate: 1.6 });

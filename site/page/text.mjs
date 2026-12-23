@@ -2,7 +2,7 @@
 export const en = {
   lang: 'en', dir: 'ltr', other: 'fa', otherName: 'فارسی', brand: 'NabuClean',
   title: 'NabuClean: a free cleaner for Windows 10 and 11',
-  description: 'Finds junk, duplicates and large files, shows what fills your drives and warns about failing disks. Free, one file, open source.',
+  description: 'Finds junk and duplicates, turns off the ads in Windows, sorts messy folders and warns about failing drives. Free, one file, open source.',
   skip: 'Skip to the content',
   nav: [['#clean', 'What it does'], ['#promise', 'What it never does'], ['#questions', 'Questions']],
   get: 'Download', menu: 'Language',
@@ -46,11 +46,43 @@ export const en = {
     apps: ['Discord', 'Steam', 'Spotify', 'OneDrive', 'Docker Desktop'], keep: [3],
     on: 'On', off: 'Off',
   },
+  hush: {
+    name: 'Windows', h: ['Quiet,', 'please.'],
+    p: 'Ads in the Start menu, tips on the lock screen, reports to Microsoft, Copilot wherever you look. One button turns them off, and each one comes back with a click.',
+    nags: [['Start', 'Recommended: an app you never asked for'], ['Lock screen', 'Tips, tricks and fun facts'], ['Windows', 'Let’s finish setting up your PC'], ['File Explorer', 'Time to back up to OneDrive'], ['Copilot', 'Ask me anything'], ['Search', 'Results from Bing'], ['Widgets', 'News you did not open'], ['Reports', 'Sending optional data']],
+    num: ['interruptions', 'left'],
+  },
+  only: {
+    h: 'And a few things only a PC needs.',
+    list: [
+      ['Smaller, not deleted', 'Programs and games are packed in a way that Windows opens by itself. They stay complete, work as before and take up less room.'],
+      ['Hidden space', 'Old drivers, the disks of Linux and Docker, the file for hibernation. You would never stumble over them. NabuClean lists them with their size.'],
+      ['Slow starts, explained', 'How long the last starts took, and which programs held them up.'],
+      ['Crashes, in plain words', 'Which program or driver failed in the last 30 days, and what helps.'],
+      ['The DNS that answers fastest', 'Measured from your own PC. Change it with one click, go back with another.'],
+      ['Who holds this file?', 'When Windows says that a file is in use, NabuClean says by whom, and can close it.'],
+    ],
+  },
   twins: {
-    name: 'Extra Files', h: ['Five copies.', 'One is enough.'],
+    name: 'Duplicates & Large', h: ['Five copies.', 'One is enough.'],
     p: 'NabuClean compares the content, not the name, so only exact copies count. One always stays. The others go to the Recycle Bin.',
     file: 'Summer trip.mp4', size: '4.1 GB', stays: 'stays', free: 'freed', unit: 'GB',
     at: ['Videos', 'Downloads', 'Desktop', 'Documents\\Backup', 'Downloads\\Phone'],
+  },
+  heap: {
+    name: 'Sort & Merge', h: ['Chaos goes in.', 'Folders come out.'],
+    p: 'Choose a messy folder. AI reads the names of your files, never what is in them, and suggests where each one belongs. Nothing moves before you agree.',
+    files: [['IMG_4471.HEIC', 0], ['Power bill March.pdf', 1], ['Thesis final v3.docx', 2], ['setup_x64.exe', 3], ['Beach.mp4', 0], ['Invoice 0231.pdf', 1], ['Lecture 07.pptx', 2], ['IMG_4472.HEIC', 0], ['Phone bill.pdf', 1], ['driver-2026.zip', 3], ['Sunset.jpg', 0], ['Timetable.xlsx', 2], ['Receipt laptop.pdf', 1], ['Notes week 4.txt', 2]],
+    into: ['Summer trip', 'Bills', 'University', 'Installers'], label: 'Loose files and the four folders they go to',
+    back: 'One button puts everything back.',
+  },
+  both: {
+    h: 'And when you have everything twice.',
+    list: [
+      ['Merge folders', '“Photos”, “Photos (2)” and “Photos - Copy” become one. Of identical files one stays. Two different files with the same name both stay.'],
+      ['Folders that exist twice', 'A whole folder with the same content is one finding, not 800 single files.'],
+      ['Always a way back', 'Every step is written down before it is taken. One button in the history undoes them all, even days later.'],
+    ],
   },
   map: {
     name: 'Disk Map', h: 'Where did all the space go?',
@@ -88,6 +120,7 @@ export const en = {
       ['What exactly does it delete?', 'Only what is ticked, and you see the list first. Junk and caches are deleted for good, because in the Recycle Bin they would only take up the same room again. Your own files, such as duplicates, large files and downloads, always go to the Recycle Bin.'],
       ['Why does Windows warn me at the first start?', 'Windows warns about every program that few people have used so far and that carries no paid certificate. NabuClean has none yet. The SHA-256 next to the download shows whether your file is the real one.'],
       ['Does it send anything about me?', 'Not by itself. At the first start it asks whether it may send a few facts about your PC, such as the Windows version, processor, memory and graphics card. No names, no files. Say no and it sends none of that. Switch it off later and what was sent is deleted.'],
+      ['What does the AI get to see?', 'Only when you choose sorting with AI: the names, sizes and months of the files in that one folder. Our server passes them on to a language model and stores nothing. The files stay on your PC. If you would rather send nothing, sort by type. That works without the internet.'],
       ['How do updates work?', 'Once a day it looks for a newer version, fetches it in the background and uses it from the next start. Every version is signed, and one that does not come from us is refused. You can switch this off.'],
       ['Which Windows do I need?', 'Windows 10 or 11 with 64 bits. The window uses WebView2 from Microsoft. Windows 11 has it built in, and on Windows 10 it nearly always came with Edge.'],
       ['How do I get rid of it?', 'Delete NabuClean.exe. Its settings are in the folder %LOCALAPPDATA%\\NabuClean. Delete that as well and nothing is left.'],
@@ -99,7 +132,7 @@ export const en = {
 export const fa = {
   lang: 'fa', dir: 'rtl', other: 'en', otherName: 'English', brand: 'نابوکلین',
   title: 'نابوکلین؛ پاکسازی رایگان ویندوز ۱۰ و ۱۱',
-  description: 'فایل‌های اضافه، تکراری و حجیم را پیدا می‌کند، نشان می‌دهد چه چیزی هارد را پر کرده و از خراب شدن هارد خبر می‌دهد. رایگان، فقط یک فایل، با کد باز.',
+  description: 'فایل‌های اضافه و تکراری را پیدا می‌کند، تبلیغ‌های ویندوز را خاموش می‌کند، پوشه‌های شلوغ را مرتب می‌کند و از خراب شدن هارد خبر می‌دهد. رایگان، فقط یک فایل، با کد باز.',
   skip: 'رفتن به متن',
   nav: [['#clean', 'چه کار می‌کند'], ['#promise', 'چه کار نمی‌کند'], ['#questions', 'سؤال‌ها']],
   get: 'دانلود', menu: 'زبان',
@@ -143,11 +176,43 @@ export const fa = {
     apps: ['Discord', 'Steam', 'Spotify', 'OneDrive', 'Docker Desktop'], keep: [3],
     on: 'روشن', off: 'خاموش',
   },
+  hush: {
+    name: 'ویندوز', h: ['کمی سکوت،', 'لطفاً.'],
+    p: 'تبلیغ در منوی Start، نکته روی صفحهٔ قفل، گزارش به مایکروسافت و Copilot که همه‌جا هست. یک دکمه همه را خاموش می‌کند و هر کدام با یک کلیک برمی‌گردد.',
+    nags: [['Start', 'پیشنهاد: برنامه‌ای که هرگز نخواسته بودید'], ['صفحهٔ قفل', 'نکته‌ها و دانستنی‌ها'], ['Windows', 'بیایید راه‌اندازی سیستم را کامل کنیم'], ['File Explorer', 'وقتش است در OneDrive پشتیبان بگیرید'], ['Copilot', 'هر چه می‌خواهید بپرسید'], ['جست‌وجو', 'نتیجه‌های Bing'], ['ویجت‌ها', 'خبرهایی که باز نکرده بودید'], ['گزارش‌ها', 'فرستادن دادهٔ اختیاری']],
+    num: ['مزاحم', 'مانده'],
+  },
+  only: {
+    h: 'و چیزهایی که فقط ویندوز لازم دارد.',
+    list: [
+      ['کوچک‌تر، نه حذف', 'برنامه‌ها و بازی‌ها طوری فشرده می‌شوند که خود ویندوز بازشان می‌کند. کامل می‌مانند، مثل قبل کار می‌کنند و جای کمتری می‌گیرند.'],
+      ['فضای پنهان', 'درایورهای قدیمی، دیسک‌های Linux و Docker، فایل خواب زمستانی. خودتان به آن‌ها برنمی‌خورید؛ نابوکلین با اندازه‌شان نشانشان می‌دهد.'],
+      ['علت بالا آمدن کند', 'روشن شدن‌های آخر چقدر طول کشیده و کدام برنامه‌ها کندشان کرده‌اند.'],
+      ['کرش‌ها به زبان ساده', 'در ۳۰ روز گذشته کدام برنامه یا درایور از کار افتاده و چه چیزی کمک می‌کند.'],
+      ['سریع‌ترین DNS', 'شکن، الکترو، گوگل و بقیه از روی سیستم خودتان اندازه گرفته می‌شوند. با یک کلیک عوض می‌شود و با یک کلیک برمی‌گردد.'],
+      ['چه برنامه‌ای این فایل را گرفته؟', 'وقتی ویندوز می‌گوید فایل باز است، نابوکلین می‌گوید دست کیست و می‌تواند آن را ببندد.'],
+    ],
+  },
   twins: {
-    name: 'فایل‌های اضافی', h: ['پنج نسخه.', 'یکی کافی است.'],
+    name: 'تکراری و حجیم', h: ['پنج نسخه.', 'یکی کافی است.'],
     p: 'نابوکلین محتوا را مقایسه می‌کند نه اسم را؛ پس فقط نسخه‌های کاملاً یکسان حساب می‌شوند. همیشه یکی می‌ماند و بقیه به سطل بازیافت می‌روند.',
     file: 'Summer trip.mp4', size: '۴٫۱ گیگابایت', stays: 'می‌ماند', free: 'آزاد شد', unit: 'گیگابایت',
     at: ['Videos', 'Downloads', 'Desktop', 'Documents\\Backup', 'Downloads\\Phone'],
+  },
+  heap: {
+    name: 'مرتب‌سازی و ادغام', h: ['شلوغی می‌رود تو،', 'پوشه بیرون می‌آید.'],
+    p: 'یک پوشهٔ شلوغ انتخاب کنید. هوش مصنوعی نام فایل‌ها را می‌خواند، نه محتوایشان را، و پیشنهاد می‌دهد هر کدام کجا برود. تا قبول نکنید چیزی جابه‌جا نمی‌شود.',
+    files: [['IMG_4471.HEIC', 0], ['قبض برق اسفند.pdf', 1], ['پایان‌نامه نهایی ۳.docx', 2], ['setup_x64.exe', 3], ['ساحل.mp4', 0], ['فاکتور ۰۲۳۱.pdf', 1], ['جزوهٔ جلسهٔ ۷.pdf', 2], ['IMG_4472.HEIC', 0], ['قبض موبایل.pdf', 1], ['driver-2026.zip', 3], ['غروب.jpg', 0], ['برنامهٔ هفتگی.xlsx', 2], ['رسید لپ‌تاپ.pdf', 1], ['خلاصهٔ فصل ۴.txt', 2]],
+    into: ['سفر شمال', 'قبض‌ها', 'دانشگاه', 'فایل‌های نصب'], label: 'فایل‌های پخش‌شده و چهار پوشه‌ای که به آن‌ها می‌روند',
+    back: 'یک دکمه همه‌چیز را برمی‌گرداند.',
+  },
+  both: {
+    h: 'و وقتی همه‌چیز را دو بار دارید.',
+    list: [
+      ['ادغام پوشه‌ها', '«عکس‌ها»، «عکس‌ها (۲)» و «عکس‌ها - کپی» یکی می‌شوند. از فایل‌های یکسان یکی می‌ماند؛ دو فایل متفاوت با یک نام، هر دو می‌مانند.'],
+      ['پوشه‌های تکراری', 'پوشه‌ای که کامل تکراری است یک مورد حساب می‌شود، نه ۸۰۰ فایل جدا.'],
+      ['همیشه راه برگشت هست', 'هر قدم پیش از انجام نوشته می‌شود. یک دکمه در تاریخچه همه را برمی‌گرداند، حتی چند روز بعد.'],
+    ],
   },
   map: {
     name: 'نقشهٔ فضا', h: 'این همه جا کجا رفت؟',
@@ -185,6 +250,7 @@ export const fa = {
       ['دقیقاً چه چیزی را پاک می‌کند؟', 'فقط چیزی که تیک خورده، و پیش از آن فهرستش را می‌بینید. فایل‌های اضافه و حافظهٔ پنهان برای همیشه پاک می‌شوند، چون در سطل بازیافت دوباره همان جا را می‌گیرند. فایل‌های خودتان، مثل نسخه‌های تکراری و فایل‌های حجیم و دانلودها، همیشه به سطل بازیافت می‌روند.'],
       ['چرا ویندوز بار اول هشدار می‌دهد؟', 'ویندوز برای هر برنامه‌ای که هنوز کم استفاده شده و گواهی پولی ندارد هشدار می‌دهد. نابوکلین هنوز این گواهی را ندارد. کد SHA-256 کنار دانلود نشان می‌دهد فایلی که گرفته‌اید اصل است یا نه.'],
       ['چیزی دربارهٔ من می‌فرستد؟', 'خودسرانه نه. بار اول می‌پرسد اجازه دارد چند مشخصهٔ سیستم مثل نسخهٔ ویندوز، پردازنده، رم و کارت گرافیک را بفرستد یا نه؛ بدون نام و بدون فایل. اگر بگویید نه، هیچ‌کدام را نمی‌فرستد. اگر بعداً خاموشش کنید، چیزی که فرستاده بود پاک می‌شود.'],
+      ['هوش مصنوعی چه چیزی را می‌بیند؟', 'فقط وقتی خودتان مرتب کردن با هوش مصنوعی را انتخاب کنید: نام، اندازه و ماه فایل‌های همان یک پوشه. سرور ما آن‌ها را به یک مدل زبانی می‌دهد و چیزی نگه نمی‌دارد. خود فایل‌ها روی سیستم شما می‌مانند. اگر نمی‌خواهید چیزی فرستاده شود، بر اساس نوع مرتب کنید؛ بدون اینترنت هم کار می‌کند.'],
       ['چطور به‌روز می‌شود؟', 'روزی یک بار نگاه می‌کند نسخهٔ تازه‌ای آمده یا نه، آن را در پس‌زمینه می‌گیرد و از بار بعد با نسخهٔ تازه باز می‌شود. هر نسخه امضا دارد و چیزی که از ما نباشد پذیرفته نمی‌شود. می‌توانید خاموشش کنید.'],
       ['چه ویندوزی لازم دارم؟', 'ویندوز ۱۰ یا ۱۱ از نوع ۶۴ بیتی. پنجرهٔ برنامه از WebView2 مایکروسافت استفاده می‌کند؛ ویندوز ۱۱ خودش آن را دارد و روی ویندوز ۱۰ تقریباً همیشه همراه Edge آمده است.'],
       ['چطور حذفش کنم؟', 'فایل NabuClean.exe را پاک کنید. تنظیماتش در پوشهٔ %LOCALAPPDATA%\\NabuClean است؛ آن را هم پاک کنید دیگر چیزی نمی‌ماند.'],

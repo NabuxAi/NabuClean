@@ -13,6 +13,7 @@ const I = {
   warn: '<path d="M12 6v7.500M12 18v.1" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"/>',
   arrow: '<path d="M5 12h13M12.500 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>',
   down: '<path d="M12 4v11.500M6.500 10.800l5.500 5.500 5.500-5.500M5 20h14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>',
+  back: '<path d="M9 7 4.500 11.500 9 16M5 11.500h9a5.500 5.500 0 0 1 0 11" transform="translate(0 -2.500)" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/>',
   plus: '<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
   file: '<path d="M6 2.500h7.500L19 8v11.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z" opacity=".95"/><path d="M13.500 2.500 19 8h-4a1.500 1.500 0 0 1-1.500-1.500z" fill="#000" opacity=".22"/>',
   git: '<path d="M12 2.200a9.900 9.900 0 0 0-3.130 19.300c.5.09.68-.21.68-.48v-1.700c-2.760.6-3.340-1.330-3.340-1.330-.45-1.150-1.100-1.450-1.100-1.450-.9-.62.07-.6.07-.6 1 .07 1.520 1.030 1.520 1.030.88 1.520 2.320 1.080 2.890.83.09-.65.35-1.090.63-1.340-2.200-.25-4.520-1.100-4.520-4.900 0-1.080.390-1.970 1.020-2.660-.1-.25-.44-1.260.1-2.630 0 0 .83-.27 2.730 1.020a9.500 9.500 0 0 1 4.960 0c1.900-1.290 2.730-1.020 2.730-1.020.54 1.370.2 2.380.1 2.630.63.690 1.020 1.580 1.020 2.660 0 3.810-2.320 4.650-4.530 4.890.36.310.67.910.67 1.840v2.730c0 .27.18.58.69.480A9.900 9.900 0 0 0 12 2.200z"/>',
@@ -80,6 +81,33 @@ const speed = (t) => `
 </section>`;
 
 const photo = (n) => `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="s${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2f7a"/><stop offset=".5" stop-color="#e0578a"/><stop offset=".72" stop-color="#ffb55e"/><stop offset="1" stop-color="#ffe6a8"/></linearGradient><linearGradient id="w${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9d6b"/><stop offset="1" stop-color="#274a86"/></linearGradient></defs><rect width="320" height="200" fill="url(#s${n})"/><circle cx="214" cy="112" r="25" fill="#fff3c9"/><path d="M0 118 46 84l36 22 48-46 52 52 34-22 46 34 58-26v44H0z" fill="#5a2a6e" opacity=".75"/><path d="M0 132c50-20 92-8 140-2s110-16 180 4v12H0z" fill="#2a1a52"/><rect y="142" width="320" height="58" fill="url(#w${n})"/><path d="M190 146h48l-10 8h30l-22 8h26l-30 10h-44l14-10h-28l20-8h-18z" fill="#fff3c9" opacity=".55"/></svg>`;
+const hush = (t) => `
+<section class="hush" id="windows" data-sky="windows" data-scene="hush" style="--hot:#7ae9ff">
+  <div class="pin"><div class="wrap">
+    <div class="say">${head(t, 'hush')}<p class="body">${esc(t.hush.p)}</p></div>
+    <div class="noise">${art('windows')}
+      <ul class="nags">${t.hush.nags.map(([a, b]) => `<li><span class="nag"><b>${esc(a)}</b><span>${esc(b)}</span><i class="tog" aria-hidden="true"><i></i></i></span></li>`).join('')}</ul></div>
+    <p class="big"><b class="count">${digits(t, 0)}</b><span>${t.hush.num.map(esc).join('<br>')}</span></p>
+  </div></div>
+</section>`;
+
+// a chapter that is only read: names on one side, one sentence on the other
+const plain = (t, k, sky, hot) => `
+<section class="plain" data-sky="${sky}" style="--hot:${hot}">
+  <div class="wrap"><h3>${esc(t[k].h)}</h3>
+    <dl>${t[k].list.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>
+</section>`;
+
+const heap = (t) => `
+<section class="heap" id="sort" data-sky="sort" data-scene="heap" style="--hot:#ffd970">
+  <div class="pin"><div class="wrap">
+    <div class="say">${head(t, 'heap')}<p class="body">${esc(t.heap.p)}</p><p class="undo">${icon('back', 20)}<span>${esc(t.heap.back)}</span></p></div>
+    <div class="desk" role="group" aria-label="${esc(t.heap.label)}">
+      <ul class="loose">${t.heap.files.map(([n, i]) => `<li data-to="${i}"><span class="slip" dir="auto">${icon('file', 18)}${esc(n)}</span></li>`).join('')}</ul>
+      <ul class="bins">${t.heap.into.map((n, i) => `<li><span class="folder" aria-hidden="true"><i></i></span><b>${esc(n)}</b><small class="has">${digits(t, t.heap.files.filter((f) => f[1] === i).length)}</small></li>`).join('')}</ul></div>
+  </div></div>
+</section>`;
+
 const twins = (t) => `
 <section class="twins" data-sky="clutter" data-scene="twins" style="--hot:#57ffc4">
   <div class="pin"><div class="wrap">
@@ -140,7 +168,7 @@ const foot = (t) => `
   <p>${esc(t.foot.by)}. ${esc(t.foot.note)}</p>
 </div></footer>`;
 
-const FILES = (t) => ({ hero: m('hero.webm'), flight: m('flight.reel'), flightS: m('flight-s.reel'), film: m(`window-${t.lang}.reel`), filmS: m(`window-s-${t.lang}.reel`), art: Object.fromEntries(['cleanup', 'protection', 'performance', 'apps', 'cloud'].map((n) => [n, m(`${n}.webm`)])), tree: t.map.tree });
+const FILES = (t) => ({ hero: m('hero.webm'), flight: m('flight.reel'), flightS: m('flight-s.reel'), film: m(`window-${t.lang}.reel`), filmS: m(`window-s-${t.lang}.reel`), art: Object.fromEntries(['cleanup', 'protection', 'performance', 'windows', 'apps', 'cloud'].map((n) => [n, m(`${n}.webm`)])), tree: t.map.tree });
 
 export const page = (t, { js, css, media }) => ((m = media), `<!doctype html>
 <html lang="${t.lang}" dir="${t.dir}">
@@ -175,7 +203,7 @@ export const page = (t, { js, css, media }) => ((m = media), `<!doctype html>
   <a class="lang" href="/${t.other}" hreflang="${t.other}" lang="${t.other}">${esc(t.otherName)}</a>
   <a class="btn small" href="#download">${esc(t.get)}</a>
 </div></header>
-<main id="content">${[hero, clean, guard, speed, twins, map, pair, promise, down, faq].map((f) => f(t)).join('')}
+<main id="content">${[hero, clean, guard, speed, hush, (x) => plain(x, 'only', 'windows', '#7ae9ff'), twins, heap, (x) => plain(x, 'both', 'sort', '#ffd970'), map, pair, promise, down, faq].map((f) => f(t)).join('')}
 </main>${foot(t)}
 <script type="application/json" id="files">${JSON.stringify(FILES(t)).replace(/</g, '\\u003c')}</script>
 </body>

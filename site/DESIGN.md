@@ -45,6 +45,8 @@ Glass: 9 % white, a 1 px light edge that is brightest at the top left, blur behi
 - **Round button**: the one of the program, only in the download chapter.
 - **Row**: icon, name, explanation, state. Same rows as in the program.
 - **Subtitle**: one line and a smaller second line under the window, like in a cinema.
+- **Notice**: dark glass, who speaks in `--hot`, what it says in white, a switch. Only in the chapter about Windows.
+- **Slip**: a file name on cream paper; **folder**: amber, with a white number for what is in it.
 
 ## Pictures
 
@@ -55,5 +57,8 @@ Glass: 9 % white, a 1 px light edge that is brightest at the top left, blur behi
 ## Motion
 
 - Scrolling is never taken over. It moves the picture inside a chapter; the page itself scrolls as always.
-- One idea per chapter: fly into the screen, junk into the fan, copies into one, dive into the drive.
+- One idea per chapter: fly into the screen, junk into the fan, the noise of Windows switched off, copies into one, loose
+  files into folders, dive into the drive.
+- After a chapter that moves may come one that is only read: names on one side, one sentence each on the other, thin lines.
+- Things that float in never cover each other's words; on a small screen fewer of them come.
 - With "reduce motion" or without JavaScript the same content stands still, one block below the other.
