@@ -45,8 +45,10 @@ type Outcome struct {
 	Items   []string `json:"items"`
 	Failed  []string `json:"failed"`
 	Skipped int64    `json:"skipped"`
-	Threats int      `json:"threats,omitempty"`
-	Undo    string   `json:"undo,omitempty"` // the journal that can put everything back
+	// Why has the reason of those that failed, for the ones the window can explain.
+	Why     map[string]string `json:"why,omitempty"`
+	Threats int               `json:"threats,omitempty"`
+	Undo    string            `json:"undo,omitempty"` // the journal that can put everything back
 }
 
 // Engine keeps the running jobs and what the last scans found.
@@ -314,6 +316,7 @@ type reporter struct {
 	itemPct float64
 	done    []string
 	failed  []string
+	why     map[string]string
 	stop    chan struct{}
 	ended   sync.WaitGroup
 }
@@ -409,6 +412,10 @@ func (r *reporter) end(item string, err error) {
 	r.mu.Lock()
 	if err != nil {
 		r.failed = append(r.failed, item)
+		if r.why == nil {
+			r.why = map[string]string{}
+		}
+		r.why[item] = err.Error()
 	}
 	r.done = append(r.done, item)
 	r.item, r.itemPct = "", 0
@@ -417,5 +424,5 @@ func (r *reporter) end(item string, err error) {
 func (r *reporter) outcome(items []string) *Outcome {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return &Outcome{Bytes: r.bytes.Load(), Count: r.count.Load(), Items: items, Failed: append([]string{}, r.failed...), Skipped: r.skipped.Load()}
+	return &Outcome{Bytes: r.bytes.Load(), Count: r.count.Load(), Items: items, Failed: append([]string{}, r.failed...), Skipped: r.skipped.Load(), Why: maps.Clone(r.why)}
 }

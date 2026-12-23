@@ -7,10 +7,11 @@ import { Activity, Done, Intro, Results, Scanning, Tools, arrange, describe } fr
 import { AskWay, MergeBox, SortDone, SortPick, SortPlan, canMerge, mergeView, openMerge, pickFolder, putBack, runMerge, runSort, sortGroups, sortTotals, startSort } from './sort.jsx';
 import { Confirm, Manager, Toggle } from './manager.jsx';
 import { LensMap, LensPick } from './lens.jsx';
+import { explain, windowsView } from './windows.jsx';
 import { Consent, FactList, NewsPill, NewsRow, answer } from './online.jsx';
 import { Glass, followLight } from './glass.jsx';
 import { Line } from './icons.jsx';
-import { S, act, fail, halt, loadActivity, over, refreshInfo, scan, set, smartRun, smartScan, smartStop, useStore, bump } from './flows.js';
+import { S, act, fail, halt, loadActivity, over, refreshInfo, resume, scan, set, smartRun, smartScan, smartStop, useStore, bump } from './flows.js';
 import { call, inApp, isDemo, win } from './api.js';
 import { lang, num, setLang, size, useT } from './i18n.js';
 import { ORDER } from './modules.js';
@@ -84,6 +85,8 @@ function App() {
     },
     trash: (mod, rows, bytes) => ask({ title: t.confirmDelete(t.items(num(rows.length)), size(bytes)), text: t.confirmBin, yes: t.toBin }, () => { setMgr(null); act(mod, { trash: rows.map((r) => r.id), bytes }, rows.map((r) => ({ id: r.id, name: r.name, glyph: r.glyph, bytes: r.bytes }))); }),
     merge: (folders) => { setMgr(null); setRoute('sort'); play('glide'); if (S.sort.phase === 'results' || S.sort.phase === 'done') over('sort'); openMerge(folders); },
+    close: () => setMgr(null),
+    tool: (m, g) => openTool(m, g),
     online: (rows, bytes) => ask({ title: `${t.cloud.f[1][1]}: ${t.items(num(rows.length))} (${size(bytes)})`, text: t.cloud.f[2][1], yes: t.run }, () => { setMgr(null); act('cloud', { online: rows.map((r) => r.id), bytes }, rows.map((r) => ({ id: r.id, name: r.name, glyph: r.glyph, bytes: r.bytes }))); }),
   });
 
@@ -112,11 +115,12 @@ function App() {
   // one description per result, for the cards and for the manager
   const need = mgr ? mgr.id : phase === 'results' && route !== 'smart' && route !== 'lens' ? route : null;
   const sorting = need === 'sort' && S.sort.mode === 'sort';
-  const info = !need || !S[need].result ? null : sorting ? { groups: sortGroups(t), act: { label: t.sort.go, run: () => { setMgr(null); runSort(); } } } : need === 'sort' ? arrange(mergeView(t, uiFor(need))) : describe(need, S[need].result, t, uiFor(need));
+  const info = need === 'windows' && (S.windows.result || mgr) ? windowsView(S.windows.result, t, uiFor(need)) : !need || !S[need].result ? null : sorting ? { groups: sortGroups(t), act: { label: t.sort.go, run: () => { setMgr(null); runSort(); } } } : need === 'sort' ? arrange(mergeView(t, uiFor(need))) : describe(need, S[need].result, t, uiFor(need));
   const title = mgr ? (t[mgr.id].manager || t[mgr.id].name) : t[route].name;
   const review = (id) => setMgr({ id, group: { cleanup: 'system', protection: S.smart.found.protection && S.smart.found.protection.disks.some((d) => d.state !== 'ok') ? 'health' : 'guards', performance: 'tasks', apps: S.smart.found.apps && S.smart.found.apps.updates.length ? 'updates' : 'uninstall', clutter: 'dups' }[id] });
   const openTool = (m, g) => {
     setRoute(m);
+    if (g === 'holders') { setMgr({ id: m, group: g }); return; }   // needs no scan
     if (m === 'sort') { if (g) openMerge(); return; }
     if (g && S[m].result) { S[m].phase = 'results'; setMgr({ id: m, group: g }); return; }
     if (g) { scan(m).then(() => { if (S[m].phase === 'results') setMgr({ id: m, group: g }); }); return; }
@@ -147,7 +151,7 @@ function App() {
             {info && !sorting && !mgr && <Results id={need} d={info} elevated={S.info && S.info.elevated} big={need === 'sort'} key={need} />}
             {route === 'lens' && phase === 'results' && !mgr && <LensMap root={st.result.path} key={st.result.path} ask={ask} remove={(l, b) => act('lens', { trash: l.map((x) => x.path), bytes: b }, l.map((x) => ({ id: x.path, name: x.name, glyph: x.dir ? 'folder' : 'doc', bytes: x.bytes })))} />}
             {route === 'sort' && phase === 'done' && !mgr && <SortDone st={st} close={() => over(route)} log={() => go('activity')} />}
-            {isMod && route !== 'smart' && route !== 'sort' && phase === 'done' && !mgr && <Done id={route} st={st} close={() => over(route)} log={() => go('activity')} />}
+            {isMod && route !== 'smart' && route !== 'sort' && phase === 'done' && !mgr && <Done id={route} st={st} close={() => (route === 'windows' ? resume : over)(route)} log={() => go('activity')} />}
             {route === 'smart' && phase !== 'intro' && phase !== 'leave' && (
               <SmartTiles phase={phase} active={S.smart.active} found={S.smart.found} path={S.smart.path} view={view} jobs={S.smart.jobs} runInfo={S.smart.runInfo} show={tilesIn}
                 checked={S.smart.checked} toggle={(id) => set('smart', { checked: { ...S.smart.checked, [id]: !S.smart.checked[id] } })} review={review} />
@@ -163,7 +167,7 @@ function App() {
           {S.sort.ask && <AskWay close={() => { S.sort.ask = null; bump(); }} />}
           {route === 'sort' && S.sort.box && S.sort.box.open && <MergeBox close={() => { S.sort.box.open = false; bump(); }} />}
           {q && <Confirm q={q} done={(ok) => { const f = q.run; setQ(null); if (ok) f(); }} />}
-          {S.error && <div class="toast" onClick={() => { S.error = null; bump(); }}><Line name="warn" size={17} /><span><b>{t.errTitle}</b><small dir="auto">{t.sort.place[(/^place:(\w+)$/.exec(S.error) || [])[1]] || S.error}</small></span><Line name="close" size={13} /></div>}
+          {S.error && <div class="toast" onClick={() => { S.error = null; bump(); }}><Line name="warn" size={17} /><span><b>{t.errTitle}</b><small dir="auto">{t.sort.place[(/^place:(\w+)$/.exec(S.error) || [])[1]] || explain(S.error, t) || S.error}</small></span><Line name="close" size={13} /></div>}
         </div>
         <span class="edge" />
         <BigButton label={big.label} hue={route} pct={big.pct} hidden={big.hidden} disabled={big.off} onClick={big.on} />

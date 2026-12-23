@@ -94,6 +94,14 @@ func TestHidden(t *testing.T) {
 		if p.e.load("hidden.json", &note); !note["sleep"] {
 			t.Error("the way back is not written down")
 		}
+		// and once more without a new look: this time it comes back
+		if n, err := p.e.freeHidden(context.Background(), r, "sleep"); err != nil || n != 0 {
+			t.Error(n, err)
+		}
+		note = map[string]bool{}
+		if p.e.load("hidden.json", &note); note["sleep"] || p.e.hidden["sleep"].Again {
+			t.Error("not switched on again", note)
+		}
 	}
 	for _, id := range []string{"page", "x", "nothing"} {
 		if _, err := p.e.freeHidden(context.Background(), r, id); err == nil {

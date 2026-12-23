@@ -68,6 +68,32 @@ function mergeDemo(a) {
   const both = Array.from({ length: 7 }, (_, i) => line(`2023\\IMG_${300 + i}.JPG`, i, `2023\\IMG_${300 + i} (2023-08-1${i}).JPG`));
   return { into, folders: a.roots.map((p, i) => ({ path: p, files: 1400 - i * 390, bytes: (9.8 - i * 2.7) * GB })), same, sameCount: 1184, sameBytes: 5.9 * GB, both, bothCount: 7, moves, moveCount: 426, moveBytes: 2.1 * GB, left: 0, need: 0, room: 77 * GB };
 }
+
+// the page Windows: a PC as many people have it, a year after they bought it
+const at = (d, h) => (now - d * day + h * 3600) * 1000;
+const windows = {
+  bytes: 72.2 * GB,
+  switches: [['start_ads', 'ads', 0, 1], ['silent_apps', 'ads', 0, 1], ['lock_ads', 'ads', 0, 1], ['settings_ads', 'ads', 1, 1], ['tips', 'ads', 0, 1], ['explorer_ads', 'ads', 0, 1], ['search_ads', 'ads', 0, 1, 'explorer'], ['search_web', 'ads', 0, 1, 'explorer'],
+    ['ad_id', 'privacy', 0, 1], ['telemetry', 'privacy', 0, 1], ['tailored', 'privacy', 1, 1], ['typing', 'privacy', 0, 1], ['activity_feed', 'privacy', 0, 1], ['sharing', 'privacy', 0, 1], ['feedback', 'privacy', 1, 1], ['languages', 'privacy', 0, 1], ['launches', 'privacy', 0, 0],
+    ['recall', 'ai', 0, 1], ['click_to_do', 'ai', 0, 1], ['copilot', 'ai', 0, 0], ['ai_apps', 'ai', 0, 0],
+    ['extensions', 'comfort', 1, 0, 'explorer'], ['old_menu', 'comfort', 0, 0, 'explorer'], ['end_task', 'comfort', 0, 0], ['taskbar_left', 'comfort', 0, 0], ['widgets', 'comfort', 0, 0, 'explorer'], ['this_pc', 'comfort', 1, 0], ['sticky_keys', 'comfort', 0, 0, 'windows'], ['game_dvr', 'comfort', 0, 0], ['edge_idle', 'comfort', 0, 0], ['long_paths', 'comfort', 0, 0, 'windows']].map(([id, group, on, want, after]) => ({ id, group, on: !!on, want: !!want, after })),
+  squeeze: [['Cyberpunk 2077', 1, 78.2, 9.1], ['Baldur’s Gate 3', 1, 146.3, 14.8], ['Adobe Photoshop 2026', 0, 4.8, 2.1], ['Visual Studio Community', 0, 12.1, 5.9], ['Blender 5.0', 0, 1.1, 0.6], ['Unreal Engine 5.6', 0, 41.7, 11.3], ['DaVinci Resolve', 0, 5.4, 2.2]].map(([n, g, s, b]) => ({ id: `zip:${n.toLowerCase()}`, name: n, path: g ? `D:\\Games\\${n}` : `C:\\Program Files\\${n}`, game: !!g, size: s * GB, bytes: b * GB, done: n === 'Blender 5.0', open: n === 'DaVinci Resolve' })),
+  space: [{ id: 'drv:oem42.inf', kind: 'driver', name: 'NVIDIA', detail: 'Display · nv_dispi.inf', path: 'C:\\Windows\\System32\\DriverStore', bytes: 1.7 * GB, size: 1.7 * GB, want: true, time: now - 420 * day }, { id: 'drv:oem17.inf', kind: 'driver', name: 'Realtek', detail: 'Media · hdxrt.inf', bytes: 0.3 * GB, size: 0.3 * GB, want: true, time: now - 700 * day },
+    { id: 'disk:ubuntu', kind: 'linux', name: 'Ubuntu-24.04', path: path('AppData\\Local\\wsl\\ext4.vhdx'), bytes: 18.4 * GB, size: 41.2 * GB }, { id: 'disk:docker', kind: 'docker', name: 'Docker', path: path('AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx'), bytes: 0, size: 22.6 * GB, busy: true },
+    { id: 'sleep', kind: 'sleep', name: '', path: 'C:\\hiberfil.sys', bytes: 6.4 * GB, size: 6.4 * GB }, { id: 'restore', kind: 'restore', name: '', bytes: 0, size: 9.8 * GB, fixed: true }, { id: 'search', kind: 'search', name: '', path: 'C:\\ProgramData\\Microsoft\\Search', bytes: 0, size: 11.8 * GB, fixed: true }],
+  names: { adapter: 'Wi-Fi', auto: true, vpn: false, six: false, changed: false, locked: false, best: 'electro', list: [['now', 48, 0, 0, '192.168.1.1'], ['shecan', 19, 0, 0, '178.22.122.100'], ['electro', 12, 0, 0, '78.157.42.100'], ['radar', 0, 100, 0, '10.202.10.10'], ['403', 0, 100, 0, '10.202.10.202'], ['begzar', 23, 0, 0, '185.55.226.26'], ['cloudflare', 71, 0, 1, '1.1.1.1'], ['google', 88, 0, 1, '8.8.8.8'], ['quad9', 102, 0, 0, '9.9.9.9'], ['adguard', 96, 0, 0, '94.140.14.14'], ['opendns', 134, 12, 0, '208.67.222.222']].map(([id, ms, lost, bent, ip]) => ({ id, ms, lost, bent: !!bent, ips: [ip], now: id === 'now' })) },
+  boots: { state: 'ok', list: [[31, 21, 19], [28, 20, 22], [26, 22, 18], [21, 24, 31], [18, 23, 27], [16, 22, 29], [12, 25, 41], [9, 23, 38], [7, 24, 33], [5, 22, 36], [3, 26, 44], [1, 24, 35]].map(([d, a, b]) => ({ time: at(d, (d * 5) % 9), desktop: a * 1000, quiet: b * 1000 })),
+    slow: [['Docker Desktop', 'Docker Inc.', 'app', 9, 11400], ['NVIDIA Display Container', 'NVIDIA', 'service', 7, 6200], ['Adobe Update Service', 'Adobe', 'service', 5, 4100], ['Realtek HD Audio', 'Realtek', 'driver', 3, 2300]].map(([name, maker, kind, count, extra]) => ({ name, maker, kind, count, extra })) },
+  crashes: [{ id: 'b1', kind: 'blue', name: 'DRIVER_IRQL_NOT_LESS_OR_EQUAL', code: '0xD1', why: 'driver', count: 2, last: now - 4 * day }, { id: 'p1', kind: 'power', name: 'power', why: 'power', count: 1, last: now - 11 * day }, { id: 'a1', kind: 'app', name: 'Cyberpunk 2077', file: 'nvwgf2umx.dll', code: '0xc0000005', why: 'graphics', count: 5, last: now - 2 * day }, { id: 'a2', kind: 'app', name: 'Explorer', file: 'oldzip.dll', code: '0xc0000005', why: 'self', count: 3, last: now - 6 * day }, { id: 'h1', kind: 'hang', name: 'Adobe Photoshop 2026', why: 'hang', count: 2, last: now - 9 * day }],
+  menu: [['7-Zip', 'Igor Pavlov', ['files', 'folders']], ['WinRAR', 'win.rar GmbH', ['files', 'folders', 'drives']], ['VLC media player', 'VideoLAN', ['files', 'folders']], ['Visual Studio Code', 'Microsoft', ['files', 'folders', 'back']], ['Git', 'The Git Development Community', ['folders', 'back']], ['Dropbox', 'Dropbox, Inc.', ['files', 'folders']]].map(([name, maker, where], i) => ({ id: `m${i}`, name, maker, where, on: i !== 5 })).concat(['share', 'access', 'library', 'versions', 'cast'].map((known) => ({ id: known, name: '', where: known === 'library' ? ['folders'] : ['files', 'folders'], known, on: true }))),
+  devices: [{ id: 'd1', name: '', class: '', code: 28, why: 'driver', search: 'https://www.catalog.update.microsoft.com/Search.aspx?q=PCI' }, { id: 'd2', name: 'Bluetooth Adapter', class: 'Bluetooth', code: 43, why: 'fault' }],
+};
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('plain')) {   // without administrator rights
+  windows.switches.forEach((s) => { s.locked = /search_web|telemetry|activity_feed|sharing|recall|click_to_do|ai_apps|widgets|edge_idle|long_paths/.test(s.id); });
+  windows.space.forEach((h) => { h.locked = !h.fixed; });
+  windows.boots = { state: 'locked', list: [], slow: [] };
+  windows.names.locked = true;
+}
 const icon = null;
 export const demo = {
   emit: () => {},
@@ -88,6 +114,13 @@ export const demo = {
       const l = lensTree[p] || Array.from({ length: 7 }, (_, i) => [`Folder ${i + 1}`, 9 - i, 1]);
       return { path: p, bytes: l.reduce((s, x) => s + x[1] * GB, 0), count: l.length, items: l.map(([n, g, d]) => ({ name: n, path: `${p.replace(/\\$/, '')}\\${n}`, bytes: g * GB, dir: !!d, count: d ? 211 : 1, mtime: now - 90 * day })).sort((x, y) => y.bytes - x.bytes) };
     }
+    if (m === 'Elevate') return {};
+    if (m === 'PickFile') return { path: path('Documents\\Thesis final.docx') };
+    if (m === 'Holders') { await new Promise((r) => setTimeout(r, 700)); return { path: a.path, holders: this.quit ? [] : [{ id: '4711', name: 'Microsoft Word', path: 'C:\\Program Files\\Microsoft Office\\WINWORD.EXE', count: 1 }, { id: '812', name: 'Dropbox', path: 'C:\\Program Files\\Dropbox\\Dropbox.exe', count: 2, service: true }] }; }
+    if (m === 'Quit') { this.quit = true; return {}; }
+    if (m === 'Switch') { await new Promise((r) => setTimeout(r, 250)); return { refused: [], switches: windows.switches.filter((x) => a.ids.includes(x.id)).map((x) => ({ ...x, on: a.enabled })) }; }
+    if (m === 'Menu') return windows.menu.map((x) => { if (a.ids.includes(x.id)) x.on = a.enabled; return { ...x }; });
+    if (m === 'Names') { await new Promise((r) => setTimeout(r, 900)); return { ...windows.names, changed: a.id !== 'back', auto: a.id === 'back', list: windows.names.list.filter((x) => a.id === 'back' || x.id !== 'now').map((x) => ({ ...x, now: x.id === (a.id === 'back' ? 'now' : a.id) })) }; }
     if (m === 'Start') { this.run(a); return {}; }
     if (m === 'Stop') { this.jobs[a.job] = 'stop'; return {}; }
     return {};
@@ -104,7 +137,7 @@ export const demo = {
       if (kind === 'run' && ids.length) { const k = Math.min(ids.length - 1, Math.floor((i / steps) * ids.length)); e.item = ids[k]; e.itemPct = (i / steps) * ids.length - k; e.finished = ids.slice(0, k); }
       this.emit(e);
     }
-    const res = { cleanup, protection, performance: performance_, apps, clutter, cloud, lens: { path: (args && args.path) || 'C:\\' }, sort: kind === 'scan' && module === 'sort' && sortDemo(args), merge: kind === 'scan' && module === 'merge' && mergeDemo(args) }[module];
+    const res = { cleanup, protection, performance: performance_, apps, windows, clutter, cloud, lens: { path: (args && args.path) || 'C:\\' }, sort: kind === 'scan' && module === 'sort' && sortDemo(args), merge: kind === 'scan' && module === 'merge' && mergeDemo(args) }[module];
     const moved = module === 'sort' ? { bytes: 0, count: args.groups ? args.groups.reduce((s, g) => s + g.files.length, 0) : 0, undo: '1766480000000001' } : module === 'merge' ? { bytes: 5.9 * GB, count: 1610, undo: '1766480000000002' } : module === 'tidy' ? { bytes: 0, count: 42 } : null;
     if (moved && kind !== 'scan') { this.emit({ job, type: 'done', result: { items: ids, failed: [], skipped: 0, ...moved } }); return; }
     this.emit({ job, type: 'done', result: kind === 'run' ? { bytes: args.bytes || 19.2 * GB, count: ids.length || 1, items: ids, failed: [], skipped: 12 } : JSON.parse(JSON.stringify(res)) });

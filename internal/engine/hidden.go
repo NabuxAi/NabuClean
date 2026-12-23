@@ -240,10 +240,15 @@ func (e *Engine) freeHidden(ctx context.Context, r *reporter, id string) (int64,
 			_ = e.save("hidden.json", note)
 			return 0, err
 		}
+		won := h.Size
 		if h.Again {
-			return 0, nil
+			won = 0
 		}
-		return h.Size, nil
+		h.Again, h.Size, h.Bytes = !h.Again, 0, 0 // the window offers the way back without looking for it again
+		e.mu.Lock()
+		e.hidden[id] = h
+		e.mu.Unlock()
+		return won, nil
 	}
 	return 0, errUnknown
 }

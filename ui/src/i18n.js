@@ -1,5 +1,6 @@
 // Every word the window shows, in English and Persian.
 import { useEffect, useState } from 'preact/hooks';
+import * as win from './i18n-windows.js';
 
 const en = {
   dir: 'ltr', scan: 'Scan', stop: 'Stop', run: 'Run', clean: 'Clean', remove: 'Remove', review: 'Review', done: 'Done', startOver: 'Start Over', viewLog: 'View Log',
@@ -125,7 +126,7 @@ const fa = {
   errTitle: 'انجام نشد', offline: 'موتور برنامه جواب نمی‌دهد.', size: { B: 'بایت', KB: 'کیلوبایت', MB: 'مگابایت', GB: 'گیگابایت', TB: 'ترابایت' },
 };
 
-export const LANGS = { en, fa };
+export const LANGS = { en: { ...en, ...win.en }, fa: { ...fa, ...win.fa } };
 let cur = 'en';
 const subs = new Set();
 export const lang = () => cur;

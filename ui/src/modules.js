@@ -1,5 +1,5 @@
 // Colours of the modules: the bright one fills a busy tile, the button pair paints the round button.
-export const ORDER = ['smart', 'cleanup', 'protection', 'performance', 'apps', 'clutter', 'sort', 'lens', 'cloud'];
+export const ORDER = ['smart', 'cleanup', 'protection', 'performance', 'apps', 'windows', 'clutter', 'sort', 'lens', 'cloud'];
 export const BOTTOM = ['tools', 'activity'];
 export const SMART = ['cleanup', 'protection', 'performance', 'apps', 'clutter'];
 export const MODULE = { merge: 'sort' };   // jobs that belong to the page of another

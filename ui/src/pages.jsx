@@ -9,6 +9,7 @@ import { call } from './api.js';
 import { itemGlyph, itemName } from './names.js';
 import { ago, date, dateTime, num, size, useT } from './i18n.js';
 import { MODULE } from './modules.js';
+import { Board, explain } from './windows.jsx';
 
 const base = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const dir = (p) => { const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')); return i > 0 ? p.slice(0, i) : p; };
@@ -72,18 +73,21 @@ export function Done({ id, st, close, log, more }) {
   const t = useT();
   const m = t[id];
   const r = st.run || {};
+  const own = id === 'windows' && !r.bytes;   // something was done, but no space came of it
   const amount = id === 'performance' || id === 'apps' ? num((r.items || []).length) : id === 'protection' ? (r.threats ? num(r.threats) : t.checks.threats[1]) : size(r.bytes);
-  const row = m.finRow(amount);
+  const row = own ? m.finCount(num((r.items || []).length)) : m.finRow(amount);
   // nothing worked: only say so, without a line that sounds like a success
-  const empty = !!(r.failed && r.failed.length) && (id === 'protection' ? !r.threats : id === 'performance' || id === 'apps' ? !(r.items || []).length : !r.bytes);
+  const empty = !!(r.failed && r.failed.length) && (id === 'protection' ? !r.threats : id === 'performance' || id === 'apps' || own ? !(r.items || []).length : !r.bytes);
+  const reason = r.why && explain(Object.values(r.why)[0], t);
   return (
     <div class="finish">
       <Glass class="panel-big" radius={26} bezel={20} thick={26} blur={8}>
         <span class="panel-glow" />
         <div class="fin-text">
           <h2>{r.failed && r.failed.length ? t.smart.partly : m.fin}</h2>
-          {!empty && <div class="fin-row"><Glyph name={{ cleanup: 'trash', protection: 'shieldok', performance: 'bolt', apps: 'update', clutter: 'trash', lens: 'trash', cloud: 'cloud' }[id]} tone={id} size={46} /><div><b>{row[0]}</b><span>{row[1]}</span></div></div>}
+          {!empty && <div class="fin-row"><Glyph name={{ cleanup: 'trash', protection: 'shieldok', performance: 'bolt', apps: 'update', clutter: 'trash', lens: 'trash', cloud: 'cloud', windows: own ? 'tune' : 'layers' }[id]} tone={id} size={46} /><div><b>{row[0]}</b><span>{row[1]}</span></div></div>}
           {(r.skipped > 0 || (r.failed && r.failed.length > 0)) && <p class="fin-note">{[r.skipped > 0 && t.skipped(num(r.skipped)), r.failed && r.failed.length > 0 && t.errors(num(r.failed.length))].filter(Boolean).join(' · ')}</p>}
+          {reason && <p class="fin-note why">{reason}</p>}
         </div>
         <div class="fin-foot"><button class="link nodrag" onClick={log}>{t.viewLog}</button><span class="grow" />{more && <button class="btn soft nodrag" onClick={more}>{t.review}</button>}<button class="btn white nodrag" onClick={close}>{t.done}</button></div>
       </Glass>
@@ -244,8 +248,8 @@ export function arrange(d) {
 
 export function Results({ id, d, elevated, big }) {
   const t = useT();
-  const locked = id === 'cleanup' || id === 'performance';
-  if (!d.cards.length) {
+  const locked = id === 'cleanup' || id === 'performance' || id === 'windows';
+  if (!d.cards.length && !d.board) {
     return (
       <div class="results nothing">
         <div class="scan-art"><i class="wave" /><i class="wave w2" /><Art name={id} play /></div>
@@ -255,9 +259,9 @@ export function Results({ id, d, elevated, big }) {
     );
   }
   return (
-    <div class={`results ${big ? 'over-big' : ''}`}>
+    <div class={`results ${big ? 'over-big' : ''} ${d.board ? 'on-board' : ''}`}>
       <div class="res-head"><h2>{d.head}</h2>{d.all && <Glass as="button" class="btn nodrag" radius={10} bezel={7} thick={9} onClick={d.all}>{d.allLabel}</Glass>}</div>
-      <div class={`cards n${d.cards.length}`}>{d.cards.map((c, i) => <Card key={c.key} c={c} id={id} i={i} />)}</div>
+      {d.board ? <Board d={d} t={t} /> : <div class={`cards n${d.cards.length}`}>{d.cards.map((c, i) => <Card key={c.key} c={c} id={id} i={i} />)}</div>}
       {locked && !elevated && <button class="elevate nodrag" title={t.adminWhy} onClick={() => call('Elevate').catch(fail)}><Line name="shield" size={14} />{t.adminGo}</button>}
     </div>
   );
@@ -275,20 +279,20 @@ export function Activity({ back }) {
       </div>
       <div class="rows log nodrag">
         {(!a || !a.entries.length) && <p class="empty">{t.activity.empty}</p>}
-        {a && a.entries.map((e) => <div class="row lit" key={e.id}><Glyph name={{ cleanup: 'trash', protection: 'shieldok', performance: 'bolt', apps: 'app', clutter: 'dup', lens: 'search', cloud: 'cloud', sort: 'spark', merge: 'dup' }[e.module] || 'doc'} tone={MODULE[e.module] || e.module} size={28} /><span class="grow two"><b>{t[e.module] ? t[e.module].name : e.module}</b><small>{e.title || t.items(num(e.count))}</small></span>{e.undone && <span class="dimmer">{t.sort.undone}</span>}{e.undo && <button class="btn tiny nodrag" onClick={() => back(e)}>{t.sort.putBack}</button>}<span class="dimmer num">{dateTime(e.time)}</span><span class="num">{e.bytes > 0 ? size(e.bytes) : <Tick />}</span></div>)}
+        {a && a.entries.map((e) => <div class="row lit" key={e.id}><Glyph name={{ cleanup: 'trash', protection: 'shieldok', performance: 'bolt', apps: 'app', clutter: 'dup', lens: 'search', cloud: 'cloud', sort: 'spark', merge: 'dup', windows: 'layers' }[e.module] || 'doc'} tone={MODULE[e.module] || e.module} size={28} /><span class="grow two"><b>{t[e.module] ? t[e.module].name : e.module}</b><small>{e.title || t.items(num(e.count))}</small></span>{e.undone && <span class="dimmer">{t.sort.undone}</span>}{e.undo && <button class="btn tiny nodrag" onClick={() => back(e)}>{t.sort.putBack}</button>}<span class="dimmer num">{dateTime(e.time)}</span><span class="num">{e.bytes > 0 ? size(e.bytes) : <Tick />}</span></div>)}
       </div>
     </div>
   );
 }
 
-const TOOLS = [['cleanup', 'system', 'temp'], ['cleanup', 'browser', 'globe'], ['cleanup', 'bins', 'trash'], ['cleanup', 'dev', 'code'], ['protection', 'guards', 'shieldok'], ['protection', 'health', 'heart'], ['performance', 'tasks', 'bolt'], ['performance', 'startup', 'rocket'], ['performance', 'processes', 'chip'], ['apps', 'uninstall', 'app'], ['apps', 'updates', 'update'], ['clutter', 'dups', 'dup'], ['clutter', 'large', 'archive'], ['clutter', 'downloads', 'folder'], ['sort', null, 'spark'], ['sort', 'merge', 'dup'], ['lens', null, 'search'], ['cloud', null, 'cloud']];
+const TOOLS = [['cleanup', 'system', 'temp'], ['cleanup', 'browser', 'globe'], ['cleanup', 'bins', 'trash'], ['cleanup', 'dev', 'code'], ['protection', 'guards', 'shieldok'], ['protection', 'health', 'heart'], ['performance', 'tasks', 'bolt'], ['performance', 'startup', 'rocket'], ['performance', 'processes', 'chip'], ['apps', 'uninstall', 'app'], ['apps', 'updates', 'update'], ['windows', 'switches', 'ads'], ['windows', 'squeeze', 'shrink'], ['windows', 'space', 'layers'], ['windows', 'boots', 'power'], ['windows', 'crashes', 'crash'], ['windows', 'names', 'dns'], ['windows', 'menu', 'menu'], ['windows', 'holders', 'held'], ['clutter', 'dups', 'dup'], ['clutter', 'large', 'archive'], ['clutter', 'downloads', 'folder'], ['sort', null, 'spark'], ['sort', 'merge', 'dup'], ['lens', null, 'search'], ['cloud', null, 'cloud']];
 export function Tools({ open }) {
   const t = useT();
   return (
     <div class="plain toolbox rise">
       <header><h2>{t.tools.name}</h2><p>{t.tools.desc}</p></header>
       <div class="tool-grid nodrag">
-        {TOOLS.map(([m, g, gl], i) => <button key={`${m}${g}`} class="tool lit" style={{ animationDelay: `${i * 22}ms` }} onClick={() => open(m, g)}><Glyph name={gl} tone={m} size={34} /><b>{m === 'sort' ? (g ? t.sort.mergeTitle : t.sort.kindTitle) : g ? t.cards[g][0] : t[m].name}</b><small>{t[m].name}</small></button>)}
+        {TOOLS.map(([m, g, gl], i) => <button key={`${m}${g}`} class="tool lit" style={{ animationDelay: `${i * 22}ms` }} onClick={() => open(m, g)}><Glyph name={gl} tone={m} size={34} /><b>{m === 'sort' ? (g ? t.sort.mergeTitle : t.sort.kindTitle) : g ? (m === 'windows' ? t.win.g : t.cards)[g][0] : t[m].name}</b><small>{t[m].name}</small></button>)}
       </div>
     </div>
   );

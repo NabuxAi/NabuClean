@@ -176,7 +176,8 @@ export async function scan(id, args, module = id) {
   } catch (e) { if (same(id, n)) set(id, { phase: 'intro' }); fail(e); }
 }
 
-// how: another kind of job or another module than the page itself, and what its end panel has to know
+// how: another kind of job or another module than the page itself, what its end panel has to know, and what happens to the
+// result of the scan afterwards
 export async function act(id, args, list, how = {}) {
   const n = fresh(id);
   const items = (list || []).map((i) => ({ ...i, state: 'wait' }));
@@ -186,6 +187,7 @@ export async function act(id, args, list, how = {}) {
     const r = await track(id, job(how.kind || 'run', how.module || id, args, (e) => { if (!same(id, n)) return; mark(items, e); set(id, { pct: Math.min(1, e.pct || 0), path: e.path || '', run: { items: [...items], how } }); }));
     if (!same(id, n)) return;
     await atLeast(t0, 1500);
+    if (how.after && r) how.after(r);
     set(id, { phase: 'done', run: { ...(r || { bytes: 0, count: 0 }), how, stopped: !r || !!r.stopped } });
   } catch (e) { if (same(id, n)) set(id, { phase: id === 'sort' ? 'intro' : 'results' }); fail(e); }
   loadActivity().catch(() => {});
@@ -197,6 +199,11 @@ export function halt(id) {
   if (p === 'run' && id === 'sort' && running[id]) { running[id].stop(true); return; }
   stop(id);
   set(id, { phase: p === 'run' && S[id].result ? 'results' : 'intro', pct: 0, path: '' });
+}
+// after a part of what the scan found has been done, the page goes on with the rest
+export function resume(id) {
+  if (!S[id].result) { over(id); return; }
+  set(id, { phase: 'results', pct: 0, path: '', run: null });
 }
 export function over(id) {
   stop(id);
