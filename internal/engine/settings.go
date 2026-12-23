@@ -49,6 +49,8 @@ type Entry struct {
 	Bytes  int64  `json:"bytes"`
 	Count  int64  `json:"count"`
 	Time   int64  `json:"time"`
+	Undo   string `json:"undo,omitempty"`   // can be put back
+	Undone bool   `json:"undone,omitempty"` // has been put back
 }
 
 // Activity is the page of the same name.
@@ -65,9 +67,14 @@ func (e *Engine) activity() Activity {
 	now := time.Now()
 	for i := len(e.log) - 1; i >= 0; i-- {
 		x := e.log[i]
-		a.Total += x.Bytes
-		if t := time.Unix(x.Time, 0); t.Year() == now.Year() && t.Month() == now.Month() {
-			a.Month += x.Bytes
+		if !x.Undone {
+			a.Total += x.Bytes
+			if t := time.Unix(x.Time, 0); t.Year() == now.Year() && t.Month() == now.Month() {
+				a.Month += x.Bytes
+			}
+		}
+		if x.Undo != "" && !exists(e.journalFile(x.Undo)) {
+			x.Undo = ""
 		}
 		if len(a.Entries) < 300 {
 			a.Entries = append(a.Entries, x)
@@ -83,9 +90,21 @@ func (e *Engine) record(module string, o *Outcome) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	now := time.Now()
-	e.log = append(e.log, Entry{ID: now.UnixNano() / 1e6, Module: module, Bytes: o.Bytes, Count: o.Count, Time: now.Unix()})
+	e.log = append(e.log, Entry{ID: now.UnixNano() / 1e6, Module: module, Bytes: o.Bytes, Count: o.Count, Time: now.Unix(), Undo: o.Undo})
 	if len(e.log) > 5000 {
 		e.log = e.log[len(e.log)-5000:]
+	}
+	_ = e.save("activity.json", e.log)
+}
+
+// undone marks a line of the history: what it tells of has been put back.
+func (e *Engine) undone(id string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for i := range e.log {
+		if e.log[i].Undo == id {
+			e.log[i].Undo, e.log[i].Undone = "", true
+		}
 	}
 	_ = e.save("activity.json", e.log)
 }

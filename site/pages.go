@@ -77,6 +77,7 @@ type site struct {
 	rel    *releases
 	stats  *stats
 	limit  *limiter
+	sorter *sorter
 	policy string
 	mux    *http.ServeMux
 }
@@ -88,7 +89,7 @@ const (
 )
 
 func newSite(cfg config, dist fs.FS) (*site, error) {
-	s := &site{cfg: cfg, static: map[string]*file{}, raw: map[string]string{}, limit: newLimiter()}
+	s := &site{cfg: cfg, static: map[string]*file{}, raw: map[string]string{}, limit: newLimiter(), sorter: newSorter(cfg)}
 	err := fs.WalkDir(dist, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -142,6 +143,7 @@ func newSite(cfg config, dist fs.FS) (*site, error) {
 	m.HandleFunc("POST /api/release", s.publish)
 	m.HandleFunc("POST /api/hello", s.hello)
 	m.HandleFunc("POST /api/forget", s.forget)
+	m.HandleFunc("POST /api/sort", s.sortFiles)
 	s.adminRoutes(m)
 	s.mux = m
 	return s, nil

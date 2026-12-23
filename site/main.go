@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -24,6 +25,11 @@ type config struct {
 	AdminKey string   // empty: no dashboard
 	Mirrors  []string // addresses of our own mirrors, which may say who the visitor is
 	Keys     []string // public release keys, only tests set them
+
+	SortKey   string // our key for the gateway with the language models; empty: no sorting
+	SortURL   string
+	SortModel string
+	SortDaily int
 }
 
 func env(name, or string) string {
@@ -48,6 +54,11 @@ func main() {
 		Addr: env("ADDR", ":8080"), Dist: env("DIST", "dist"), Data: env("DATA", "data"),
 		OriginEn: env("ORIGIN_EN", "https://clean.nabuxai.com"), OriginFa: env("ORIGIN_FA", "https://clean.nabuxai.ir"),
 		AdminKey: env("ADMIN_KEY", ""), Mirrors: strings.Fields(strings.ReplaceAll(env("MIRRORS", ""), ",", " ")),
+	}
+	cfg.SortKey, cfg.SortURL, cfg.SortModel = env("NABUGATE_KEY", ""), env("NABUGATE_URL", "https://gate.nabuxai.com/v1"), env("SORT_MODEL", "nabu-fast")
+	var err error
+	if cfg.SortDaily, err = strconv.Atoi(env("SORT_DAILY", "600")); err != nil {
+		log.Fatal("SORT_DAILY is not a number")
 	}
 	s, err := newSite(cfg, os.DirFS(cfg.Dist))
 	if err != nil {

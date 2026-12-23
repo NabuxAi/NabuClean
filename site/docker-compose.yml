@@ -14,6 +14,11 @@ services:
       - ORIGIN_EN=${ORIGIN_EN:-https://clean.nabuxai.com}
       - ORIGIN_FA=${ORIGIN_FA:-https://clean.nabuxai.ir}
       - ADMIN_KEY=${SERVICE_PASSWORD_64_ADMIN}
+      # sorting files with a language model. The key is made here and never leaves; the gateway knows it by the
+      # fingerprint this service writes into its log when it starts (key_sha256 in its config)
+      - NABUGATE_KEY=${SERVICE_PASSWORD_64_NABUGATE}
+      - NABUGATE_URL=${NABUGATE_URL:-https://gate.nabuxai.com/v1}
+      - SORT_DAILY=${SORT_DAILY:-600}
       # addresses of the mirrors in site/mirror, the only ones that may say who the visitor is
       - MIRRORS=${MIRRORS:-}
     volumes:

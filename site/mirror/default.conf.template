@@ -13,7 +13,7 @@ server {
     # nobody's address is written down, as the privacy page promises
     access_log off;
     error_log /dev/stderr crit;
-    client_max_body_size 64k;
+    client_max_body_size 128k;
 
     resolver 127.0.0.11 valid=60s ipv6=off;
     set $upstream https://${UPSTREAM_HOST};
@@ -63,5 +63,6 @@ server {
 
     location /api/hello { proxy_pass $upstream; }
     location /api/forget { proxy_pass $upstream; }
+    location /api/sort { proxy_read_timeout 70s; proxy_pass $upstream; }
     location /admin { proxy_pass $upstream; }
 }

@@ -251,11 +251,15 @@ func (s *site) forget(w http.ResponseWriter, r *http.Request) {
 
 // ask reads a small JSON question and keeps one address from asking too often.
 func (s *site) ask(w http.ResponseWriter, r *http.Request, what string, most int, q any) bool {
+	return s.askLong(w, r, what, most, 16<<10, q)
+}
+
+func (s *site) askLong(w http.ResponseWriter, r *http.Request, what string, most int, size int64, q any) bool {
 	if !s.limit.allow(what+" "+s.client(r), most) {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return false
 	}
-	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, size))
 	if err == nil {
 		err = json.Unmarshal(b, q)
 	}

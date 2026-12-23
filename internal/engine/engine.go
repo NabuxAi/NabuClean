@@ -45,6 +45,7 @@ type Outcome struct {
 	Failed  []string `json:"failed"`
 	Skipped int64    `json:"skipped"`
 	Threats int      `json:"threats,omitempty"`
+	Undo    string   `json:"undo,omitempty"` // the journal that can put everything back
 }
 
 // Engine keeps the running jobs and what the last scans found.
@@ -59,6 +60,8 @@ type Engine struct {
 	log      []Entry
 	junk     map[string]*rule
 	clutter  *clutterIndex
+	merge    *plan
+	sorting  *sorting
 	tree     *tree
 	cloud    map[string]cloudFile
 	startup  map[string]startupEntry
@@ -238,6 +241,10 @@ type jobArgs struct {
 	Path   string   `json:"path"`
 	Bytes  int64    `json:"bytes"`
 	Quick  bool     `json:"quick"`
+	Name   string   `json:"name"`
+	Way    string   `json:"way"`
+	Lang   string   `json:"lang"`
+	Groups []group  `json:"groups"`
 }
 
 type jobFunc func(context.Context, *reporter, jobArgs) (any, error)
@@ -251,6 +258,9 @@ func (e *Engine) job(kind, module string) jobFunc {
 		"scan clutter": e.scanClutter, "run clutter": e.runClutter,
 		"scan lens": e.scanLens, "run lens": e.runLens,
 		"scan cloud": e.scanCloud, "run cloud": e.runCloud,
+		"scan merge": e.scanMerge, "run merge": e.runMerge,
+		"scan sort": e.scanSort, "run sort": e.runSort,
+		"back tidy": e.runBack,
 	}[kind+" "+module]
 }
 

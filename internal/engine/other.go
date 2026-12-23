@@ -47,6 +47,44 @@ func recycle(p string) error {
 	return os.Rename(p, filepath.Join(bin, time.Now().Format("150405.000000000")+"-"+filepath.Base(p)))
 }
 
+// moveNew never replaces anything.
+func moveNew(from, to string) error {
+	if testVolume(from) != testVolume(filepath.Dir(to)) {
+		return errOtherDrive
+	}
+	if exists(to) {
+		return errTaken
+	}
+	return os.Rename(from, to)
+}
+
+func copyNew(ctx context.Context, from, to string, step func(done int64)) error {
+	in, err := os.Stat(from)
+	if err != nil {
+		return err
+	}
+	b, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, in.Mode().Perm())
+	if errors.Is(err, os.ErrExist) {
+		return errTaken
+	}
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	if e2 := f.Close(); err == nil {
+		err = e2
+	}
+	step(int64(len(b)))
+	_ = os.Chtimes(to, in.ModTime(), in.ModTime())
+	return errors.Join(err, ctx.Err())
+}
+
+func heldBy(err error) bool { return errors.Is(err, os.ErrPermission) }
+
 type bin struct {
 	letter       string
 	bytes, count int64

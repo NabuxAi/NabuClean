@@ -91,7 +91,8 @@ func readDir(dir string) ([]entry, error) {
 			}
 			s := string(utf16.Decode(u))
 			if s != "." && s != ".." {
-				x := entry{path: base + s, name: s, size: int64(binary.LittleEndian.Uint64(b[40:])), id: binary.LittleEndian.Uint64(b[96:]),
+				length := int64(binary.LittleEndian.Uint64(b[40:]))
+				x := entry{path: base + s, name: s, size: length, full: length, id: binary.LittleEndian.Uint64(b[96:]),
 					mtime: fileTime(binary.LittleEndian.Uint64(b[24:])), born: fileTime(binary.LittleEndian.Uint64(b[8:]))}
 				x.attributes(binary.LittleEndian.Uint32(b[56:]), binary.LittleEndian.Uint32(b[64:]), int64(binary.LittleEndian.Uint64(b[48:])))
 				out = append(out, x)
@@ -231,7 +232,7 @@ func readDirPlain(dir string) ([]entry, error) {
 var procCompressedSize = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetCompressedFileSizeW")
 
 func toEntry(path string, in fs.FileInfo) entry {
-	x := entry{path: path, name: in.Name(), size: in.Size(), mtime: in.ModTime()}
+	x := entry{path: path, name: in.Name(), size: in.Size(), full: in.Size(), mtime: in.ModTime()}
 	d, ok := in.Sys().(*syscall.Win32FileAttributeData)
 	if !ok {
 		x.dir = in.IsDir()

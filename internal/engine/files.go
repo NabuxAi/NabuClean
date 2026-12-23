@@ -36,6 +36,7 @@ type entry struct {
 	path  string
 	name  string
 	size  int64 // space on the drive for sparse, compressed and online-only files
+	full  int64 // its length, however little room it takes
 	mtime time.Time
 	dir   bool
 	link  bool // a link or mount point: never followed

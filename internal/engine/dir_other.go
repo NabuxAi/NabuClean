@@ -43,12 +43,12 @@ func realPath(p string) string {
 }
 
 func toEntry(path string, in fs.FileInfo) entry {
-	e := entry{path: path, name: in.Name(), size: in.Size(), mtime: in.ModTime(), dir: in.IsDir(), link: in.Mode()&fs.ModeSymlink != 0}
+	e := entry{path: path, name: in.Name(), size: in.Size(), full: in.Size(), mtime: in.ModTime(), dir: in.IsDir(), link: in.Mode()&fs.ModeSymlink != 0}
 	if st, ok := in.Sys().(*syscall.Stat_t); ok {
 		e.id = st.Ino
 	}
 	if e.dir || !in.Mode().IsRegular() {
-		e.size = 0
+		e.size, e.full = 0, 0
 	}
 	return e
 }
