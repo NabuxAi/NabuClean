@@ -32,12 +32,13 @@ function useWindowed(count, rowH) {
   return { box, from: r[0], to: Math.min(r[1], count), calc };
 }
 
-export function Manager({ id, title, groups, start, close, act, footer }) {
+export function Manager({ id, title, groups, start, close, act, footer, picked, onPick }) {
   const t = useT();
   const [at, setAt] = useState(start || (groups[0] && groups[0].id));
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('size');
-  const [sel, setSel] = useState(() => new Set(groups.flatMap((g) => g.rows.filter((r) => r.selected && !r.locked).map((r) => r.id))));
+  const [own, setOwn] = useState(() => new Set(groups.flatMap((g) => g.rows.filter((r) => r.selected && !r.locked).map((r) => r.id))));
+  const sel = picked || own, setSel = onPick || setOwn;
   const g = groups.find((x) => x.id === at) || groups[0];
   const rows = useMemo(() => {
     if (!g) return [];
@@ -67,7 +68,7 @@ export function Manager({ id, title, groups, start, close, act, footer }) {
               <li key={x.id} class={`lit nodrag ${x.id === g.id ? 'on' : ''}`} onClick={() => { setAt(x.id); setQ(''); }}>
                 {x.pick !== false && <Check on={isFull(x) && n > 0} half={n > 0} locked={!list.length} onClick={() => all(x)} label={x.title} />}
                 <Glyph name={x.glyph} tone={id} size={28} />
-                <span class="grow">{x.title}</span>
+                <span class="grow" dir="auto">{x.title || '—'}</span>
                 <span class="dimmer">{x.right != null ? x.right : size(x.bytes != null ? x.bytes : x.rows.reduce((s, r) => s + (r.head ? 0 : r.bytes || 0), 0))}</span>
               </li>
             );
@@ -76,7 +77,7 @@ export function Manager({ id, title, groups, start, close, act, footer }) {
       </div>
       <div class="mg-right panel">
         <header>
-          <div class="grow"><h3>{g.title}</h3>{g.desc && <p>{g.desc}</p>}</div>
+          <div class="grow">{g.rename ? <label class="mg-name nodrag"><input value={g.title} maxLength={60} dir="auto" aria-label={g.title} onInput={(e) => g.rename(e.target.value)} /><Line name="pen" size={15} /></label> : <h3>{g.title}</h3>}{g.desc && <p>{g.desc}</p>}</div>
           <label class="field nodrag"><Line name="search" size={14} /><input value={q} placeholder={t.search} onInput={(e) => setQ(e.target.value)} /></label>
           {!g.fixed && <div class="seg nodrag">{[['size', t.sortSize], ['name', t.sortName]].concat(g.dated ? [['date', t.sortDate]] : []).map(([k, l]) => <button key={k} class={sort === k ? 'on' : ''} onClick={() => setSort(k)}>{l}</button>)}</div>}
         </header>
@@ -101,13 +102,13 @@ export function Manager({ id, title, groups, start, close, act, footer }) {
 }
 
 function Row({ r, id, on, flip, pick, t }) {
-  if (r.head) return <div class="row head"><Glyph name={r.glyph || 'dup'} tone={id} size={22} /><b class="grow">{r.name}</b><span class="dimmer">{r.right}</span></div>;
+  if (r.head) return <div class="row head"><Glyph name={r.glyph || 'dup'} tone={id} size={22} /><b class="grow" dir="auto">{r.name}</b><span class="dimmer">{r.right}</span>{r.button && <button class="btn tiny nodrag" onClick={r.button.run}>{r.button.label}</button>}</div>;
   const click = r.click || (pick && !r.locked ? flip : undefined);
   return (
     <div class={`row lit ${on ? 'sel' : ''} ${r.locked ? 'locked' : ''} ${r.indent ? 'indent' : ''}`} onClick={click}>
       {pick && <Check on={on} locked={r.locked} onClick={flip} label={r.name} />}
       {r.icon ? <img class="row-icon" src={r.icon} alt="" /> : <Glyph name={r.glyph || 'doc'} tone={id} size={26} />}
-      <span class="grow two"><b>{r.name}</b>{r.sub && <small dir={r.subLtr ? 'ltr' : undefined}>{r.sub}</small>}</span>
+      <span class="grow two"><b dir="auto">{r.name}</b>{r.sub && <small dir={r.subLtr ? 'ltr' : undefined}>{r.sub}</small>}</span>
       {r.state && <span class={`state ${r.state}`}><Line name={r.state === 'ok' ? 'check' : 'warn'} size={14} w={2.6} /></span>}
       {r.lock && <span class="lock" title={t.adminNeed}><Line name="shield" size={15} /></span>}
       {r.right && <span class="dimmer num">{r.right}</span>}

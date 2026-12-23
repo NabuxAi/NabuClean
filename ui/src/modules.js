@@ -1,7 +1,8 @@
 // Colours of the modules: the bright one fills a busy tile, the button pair paints the round button.
-export const ORDER = ['smart', 'cleanup', 'protection', 'performance', 'apps', 'clutter', 'lens', 'cloud'];
+export const ORDER = ['smart', 'cleanup', 'protection', 'performance', 'apps', 'clutter', 'sort', 'lens', 'cloud'];
 export const BOTTOM = ['tools', 'activity'];
 export const SMART = ['cleanup', 'protection', 'performance', 'apps', 'clutter'];
+export const MODULE = { merge: 'sort' };   // jobs that belong to the page of another
 export const HUE = {
   smart: { hot: '#ff4fe0', btn: ['#e000f5', '#8a00a6'], aura: ['#ff3d2e', '#7a4dff', '#2f63ff', '#c8a400', '#ff3da8'], text: '#e7b8ff' },
   cleanup: { hot: '#5dff8f', btn: ['#33d152', '#0a7a26'], aura: ['#d4ff3d', '#1ee07a', '#00c2a8', '#9bd400', '#5dff8f'], text: '#c9f5c0' },

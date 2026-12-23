@@ -34,6 +34,8 @@ const clutter = {
   bytes: 27.4 * GB, dupCount: 895, roots: [path('Desktop'), path('Documents'), path('Downloads'), path('Pictures'), path('Videos')],
   dups: Array.from({ length: 24 }, (_, i) => ({ id: `d${i}`, size: (900 - i * 34) * MB, files: [{ path: path(`Pictures\\Trip\\IMG_96${10 + i}.JPG`), mtime: now - 400 * day }, { path: path(`Downloads\\IMG_96${10 + i} copy.JPG`), mtime: now - 30 * day }] })),
   large: ['Videos\\Wedding 4K.mp4', 'Downloads\\ubuntu-24.04.iso', 'Documents\\Backup 2023.zip', 'Desktop\\Game capture.mp4', 'Videos\\Screen 2024-02.mkv'].map((n, i) => ({ path: path(n), bytes: (18 - i * 3.3) * GB, mtime: now - (900 - i * 90) * day })),
+  folders: [['Pictures\\Trip 2023', 'Downloads\\Phone backup\\Trip 2023', 214, 1.9], ['Documents\\University', 'Desktop\\Old laptop\\University', 388, 0.8], ['Pictures\\Wallpapers', 'Downloads\\Wallpapers', 46, 0.3]].map(([a, b, n, g]) => ({ id: `f:${a}`, files: n, bytes: g * GB, folders: [{ path: path(a) }, { path: path(b) }] })),
+  alike: [{ a: path('Pictures\\Camera Roll'), b: path('Downloads\\Phone backup\\DCIM'), same: 1184, bytes: 5.9 * GB, files: [1400, 1610] }, { a: path('Music\\Albums'), b: path('Desktop\\Old laptop\\Music'), same: 96, bytes: 0.9 * GB, files: [340, 121] }],
   downloads: ['ChromeSetup.exe', 'invoice-archive.zip', 'node-v22.msi', 'fonts.zip', 'Figma.exe'].map((n, i) => ({ path: path(`Downloads\\${n}`), bytes: (420 - i * 71) * MB, mtime: now - (300 - i * 20) * day })),
 };
 const cloudFiles = (root, n) => Array.from({ length: n }, (_, i) => ({ path: `${root}\\${['Videos\\Summer trip.mp4', 'Work\\Brand Book.pdf', 'Photos\\IMG_4471.HEIC', 'Archive\\site-2024.zip', 'Slides\\Pitch.pptx'][i % 5].replace('.', i > 4 ? ` ${i}.` : '.')}`, bytes: (4.1 * GB) / (i + 1.4), mtime: now - (i * 9 + 40) * day }));
@@ -43,6 +45,29 @@ const lensTree = {
   'C:\\Users': [['Me', 209, 1], ['Public', 3, 1]],
   'C:\\Users\\Me': [['Old phone backup.zip', 47.6, 0], ['Installers.zip', 11.1, 0], ['Photos 2019', 10.9, 1], ['Game recordings', 9.4, 1], ['Birthday', 4.8, 1], ['Trip part 2.mp4', 4.6, 0], ['Trip part 1.mp4', 4.4, 0], ['Voice notes.zip', 2.3, 0], ['Downloads', 31, 1], ['AppData', 74, 1]],
 };
+// loose files as they gather in a downloads folder, and what a language model makes of them
+const loose = {
+  en: [['Bills', 0, ['Electricity bill March.pdf', 'Electricity bill April.pdf', 'Internet invoice 2026-04.pdf', 'Water 2026 Q1.pdf', 'Rent receipt May.pdf', 'Insurance car 2026.pdf']], ['Trip to Istanbul', 0, ['Boarding pass IST.pdf', 'Hotel booking Istanbul.pdf', 'IMG_2041.JPG', 'IMG_2042.JPG', 'IMG_2043.JPG', 'IMG_2044.JPG', 'IMG_2045.JPG', 'Istanbul map.png', 'Travel insurance.pdf']], ['Python course', 0, ['python-lesson-01.mp4', 'python-lesson-02.mp4', 'python-lesson-03.mp4', 'exercises week 1.zip', 'python cheat sheet.pdf']], ['Job application', 0, ['CV final.docx', 'CV final 2.docx', 'Cover letter.docx', 'Portfolio 2026.pdf']], ['Screenshots', 1, ['Screenshot 2026-05-01 101122.png', 'Screenshot 2026-05-03 221540.png', 'Screenshot 2026-05-09 080312.png', 'Screenshot 2026-05-11 193001.png']], ['Installers', 1, ['ChromeSetup.exe', 'node-v22.msi', 'Figma.exe', 'obs-studio.exe', 'vlc-3.0.exe', '7z2409-x64.exe']], ['Music', 0, ['Evening Rain.mp3', 'Slow Morning.flac', 'Voice memo 14.m4a']], ['Fonts', 0, ['Vazirmatn.zip', 'Inter.zip', 'Playfair.zip']]],
+  fa: [['قبض‌ها', 0, ['قبض برق فروردین.pdf', 'قبض برق اردیبهشت.pdf', 'فاکتور اینترنت.pdf', 'قبض آب بهار.pdf', 'رسید اجاره خرداد.pdf', 'بیمه ماشین ۱۴۰۵.pdf']], ['سفر استانبول', 0, ['بلیت استانبول.pdf', 'رزرو هتل استانبول.pdf', 'IMG_2041.JPG', 'IMG_2042.JPG', 'IMG_2043.JPG', 'IMG_2044.JPG', 'IMG_2045.JPG', 'نقشه استانبول.png', 'بیمه مسافرتی.pdf']], ['دوره پایتون', 0, ['python-lesson-01.mp4', 'python-lesson-02.mp4', 'python-lesson-03.mp4', 'تمرین هفته اول.zip', 'خلاصه پایتون.pdf']], ['رزومه و کار', 0, ['رزومه نهایی.docx', 'رزومه نهایی ۲.docx', 'نامه درخواست کار.docx', 'نمونه کار ۱۴۰۵.pdf']], ['اسکرین‌شات‌ها', 1, ['Screenshot 2026-05-01 101122.png', 'Screenshot 2026-05-03 221540.png', 'Screenshot 2026-05-09 080312.png', 'Screenshot 2026-05-11 193001.png']], ['فایل‌های نصب', 1, ['ChromeSetup.exe', 'node-v22.msi', 'Figma.exe', 'obs-studio.exe', 'vlc-3.0.exe', '7z2409-x64.exe']], ['موسیقی', 0, ['باران عصر.mp3', 'صبح آرام.flac', 'یادداشت صوتی ۱۴.m4a']], ['فونت‌ها', 0, ['Vazirmatn.zip', 'Inter.zip', 'Playfair.zip']]],
+};
+const weight = (n) => (/mp4$/.test(n) ? 412 : /zip|exe|msi$/.test(n) ? 64 : /JPG$/.test(n) ? 4.6 : /mp3|flac|m4a$/.test(n) ? 11 : 0.7) * MB;
+const ref = (folder, n, i) => ({ path: `${path(folder)}\\${n}`, bytes: Math.round(weight(n) * (1 + (i % 5) * 0.13)), mtime: now - (i * 6 + 9) * day });
+const kinds = { pictures: /JPG|png$/, videos: /mp4$/, documents: /pdf|docx$/, archives: /zip$/, programs: /exe|msi$/, music: /mp3|flac|m4a$/ };
+function sortDemo(a) {
+  const l = loose[a.lang] || loose.en;
+  const all = l.flatMap((f) => f[2]);
+  const rest = [ref('Downloads', 'x81.dat', 3), ref('Downloads', 'untitled', 5)];
+  const folders = a.way === 'kind' ? Object.entries(kinds).map(([k, m]) => ({ kind: k, files: all.filter((n) => m.test(n)).map((n, i) => ref('Downloads', n, i)) })) : l.map(([name, exists, files]) => ({ name, exists: !!exists, files: files.map((n, i) => ref('Downloads', n, i)) }));
+  return { path: a.path || path('Downloads'), count: all.length + 2, way: a.way, folders: folders.sort((x, y) => y.files.length - x.files.length), rest };
+}
+function mergeDemo(a) {
+  const into = a.path, other = a.roots.filter((x) => x !== into);
+  const line = (f, i, o) => ({ path: `${other[i % other.length]}\\${f}`, to: `${into}\\${o || f}`, bytes: (5.2 - (i % 9) * 0.4) * MB, mtime: now - (i * 3 + 200) * day });
+  const pic = (n) => `2024\\IMG_${1200 + n}.JPG`;
+  const same = Array.from({ length: 60 }, (_, i) => line(pic(i), i)), moves = Array.from({ length: 80 }, (_, i) => line(pic(400 + i), i));
+  const both = Array.from({ length: 7 }, (_, i) => line(`2023\\IMG_${300 + i}.JPG`, i, `2023\\IMG_${300 + i} (2023-08-1${i}).JPG`));
+  return { into, folders: a.roots.map((p, i) => ({ path: p, files: 1400 - i * 390, bytes: (9.8 - i * 2.7) * GB })), same, sameCount: 1184, sameBytes: 5.9 * GB, both, bothCount: 7, moves, moveCount: 426, moveBytes: 2.1 * GB, left: 0, need: 0, room: 77 * GB };
+}
 const icon = null;
 export const demo = {
   emit: () => {},
@@ -54,7 +79,9 @@ export const demo = {
     if (m === 'News') return { state: new URLSearchParams(location.search).get('news') || '', version: '1.1.0', notes: { en: 'Faster.', fa: 'سریع‌تر.' }, pct: 0.42 };
     if (m === 'Facts') return { version: '1.0.1', windows: 'Windows 11 Pro', build: '26300.1200', cpu: 'Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz', cores: 8, threads: 16, memory: 32, graphics: ['NVIDIA GeForce RTX 3070', 'Intel(R) UHD Graphics 630'], drives: [{ kind: 'nvme', size: 1000 }, { kind: 'hdd', size: 8001 }], screen: '1920x1080', scale: 100, laptop: false, lang: 'fa', region: 'IR' };
     if (m === 'LookForUpdate') { demo.emit({ type: 'news', result: { state: 'asking' } }); setTimeout(() => demo.emit({ type: 'news', result: { state: 'current' } }), 900); return {}; }
-    if (m === 'Activity') return { total: 214.6 * GB, month: 62.3 * GB, entries: [['cleanup', 14.9, 0], ['clutter', 6.1, 2], ['performance', 0, 2], ['lens', 47.6, 9], ['cleanup', 9.4, 16], ['cloud', 11.2, 23]].map(([mod, g, d], i) => ({ id: i, module: mod, bytes: g * GB, count: 1200 - i * 77, time: now - d * day - i * 3000 })) };
+    if (m === 'Activity') return { total: 214.6 * GB, month: 62.3 * GB, entries: [['cleanup', 14.9, 0], ['clutter', 6.1, 2], ['performance', 0, 2], ['lens', 47.6, 9], ['cleanup', 9.4, 16], ['cloud', 11.2, 23], ['sort', 0, 24], ['merge', 5.9, 25]].map(([mod, g, d], i) => ({ id: i, module: mod, undo: mod === 'sort' ? '1766480000000000' : '', undone: mod === 'merge', bytes: g * GB, count: 1200 - i * 77, time: now - d * day - i * 3000 })) };
+    if (m === 'Places') return [['downloads', 'Downloads', 214], ['desktop', 'Desktop', 37], ['documents', 'Documents', 61]].map(([id, n, k]) => ({ id, path: path(n), files: k }));
+    if (m === 'PickFolder') { const l = [path('Pictures\\Camera Roll'), path('Downloads\\Phone backup\\DCIM'), 'E:\\Old PC\\Photos']; this.picks = (this.picks || 0) + 1; return { path: l[(this.picks - 1) % 3] }; }
     if (m === 'List') return { files: Array.from({ length: 40 }, (_, i) => ({ path: path(`AppData\\Local\\Temp\\cache_${i}.tmp`), bytes: (90 - i * 2) * MB })) };
     if (m === 'LensOpen') {
       const p = a.path.replace(/\\$/, '') + (a.path.length < 4 ? '\\' : '');
@@ -69,7 +96,7 @@ export const demo = {
     const files = ['Adobe\\Common\\Media Cache\\a1.pek', 'CrashDumps\\game.exe.4120.dmp', 'chrome_shutdown_ms.txt', 'NVIDIA Corporation\\DXCache\\a91f.bin', 'thumbcache_1280.db', 'node_modules.cache', 'WER7F21.tmp.dmp', 'f_00a91c', 'setup-2026-11-04.log'];
     const speed = Number(new URLSearchParams(location.search).get('speed') || 1);
     const steps = Math.round((kind === 'run' ? 34 : 26) / speed);
-    const ids = (args && args.items) || [];
+    const ids = (args && (args.items || (args.groups && args.groups.map((g) => g.name)))) || (module === 'merge' ? ['same', 'moves', 'empty'] : []);
     for (let i = 1; i <= steps; i++) {
       await new Promise((r) => setTimeout(r, 90));
       if (this.jobs[job]) { this.emit({ job, type: 'done', stopped: true }); return; }
@@ -77,7 +104,9 @@ export const demo = {
       if (kind === 'run' && ids.length) { const k = Math.min(ids.length - 1, Math.floor((i / steps) * ids.length)); e.item = ids[k]; e.itemPct = (i / steps) * ids.length - k; e.finished = ids.slice(0, k); }
       this.emit(e);
     }
-    const res = { cleanup, protection, performance: performance_, apps, clutter, cloud, lens: { path: (args && args.path) || 'C:\\' } }[module];
+    const res = { cleanup, protection, performance: performance_, apps, clutter, cloud, lens: { path: (args && args.path) || 'C:\\' }, sort: kind === 'scan' && module === 'sort' && sortDemo(args), merge: kind === 'scan' && module === 'merge' && mergeDemo(args) }[module];
+    const moved = module === 'sort' ? { bytes: 0, count: args.groups ? args.groups.reduce((s, g) => s + g.files.length, 0) : 0, undo: '1766480000000001' } : module === 'merge' ? { bytes: 5.9 * GB, count: 1610, undo: '1766480000000002' } : module === 'tidy' ? { bytes: 0, count: 42 } : null;
+    if (moved && kind !== 'scan') { this.emit({ job, type: 'done', result: { items: ids, failed: [], skipped: 0, ...moved } }); return; }
     this.emit({ job, type: 'done', result: kind === 'run' ? { bytes: args.bytes || 19.2 * GB, count: ids.length || 1, items: ids, failed: [], skipped: 12 } : JSON.parse(JSON.stringify(res)) });
   },
 };

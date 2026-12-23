@@ -1,14 +1,14 @@
 // What happens after a click. The flows live outside the views, so a scan goes on while you look at another page.
 import { useEffect, useState } from 'preact/hooks';
 import { call, hear, job, wait } from './api.js';
-import { SMART } from './modules.js';
+import { ORDER, SMART } from './modules.js';
 import { T } from './i18n.js';
 import { itemName, itemGlyph } from './names.js';
 import { phase as sound, play } from './sound.js';
 
 const blank = () => ({ phase: 'intro', pct: 0, path: '', result: null, run: null });
 export const S = { info: null, settings: {}, activity: null, error: null, news: null };
-for (const id of ['smart', 'cleanup', 'protection', 'performance', 'apps', 'clutter', 'lens', 'cloud']) S[id] = blank();
+for (const id of ORDER) S[id] = blank();
 Object.assign(S.smart, { active: -1, found: {}, checked: {}, jobs: {}, runInfo: {} });
 
 const subs = new Set();
@@ -101,8 +101,9 @@ function smartPlan(id) {
     return { args: { items: can.map((k) => k.id) }, list: can.map((k) => ({ id: k.id, name: t.tasks[k.id][0], glyph: itemGlyph(k, 'tasks') })) };
   }
   if (id === 'apps') return { args: { items: f.updates.map((u) => u.id) }, list: f.updates.map((u) => ({ id: u.id, name: u.name, glyph: 'app', value: u.available })) };
-  const extra = f.dups.flatMap((d) => d.files.slice(1).map((x) => x.path));
-  return { args: { trash: extra }, list: [{ id: 'dups', name: t.cards.dups[0], glyph: 'dup', bytes: f.dups.reduce((s, d) => s + d.size * (d.files.length - 1), 0) }] };
+  const folders = f.folders || [];
+  const extra = folders.flatMap((d) => d.folders.slice(1).map((x) => x.path)).concat(f.dups.flatMap((d) => d.files.slice(1).map((x) => x.path)));
+  return { args: { trash: extra }, list: [{ id: 'dups', name: t.cards.dups[0], glyph: 'dup', bytes: f.dups.reduce((s, d) => s + d.size * (d.files.length - 1), 0) + folders.reduce((s, d) => s + d.bytes * (d.folders.length - 1), 0) }] };
 }
 
 export async function smartRun() {
@@ -158,7 +159,7 @@ export function smartStop() {
 }
 
 // ---- one module --------------------------------------------------------------------------------------
-export async function scan(id, args) {
+export async function scan(id, args, module = id) {
   const n = fresh(id);
   set(id, { phase: 'leave', pct: 0, path: '', result: null, run: null });
   await wait(700);
@@ -166,7 +167,7 @@ export async function scan(id, args) {
   set(id, { phase: 'scan' });
   const t0 = performance.now();
   try {
-    const r = await track(id, job('scan', id, { roots: S.settings.roots, ...args }, (e) => { if (same(id, n)) set(id, { path: e.path || S[id].path, pct: Math.min(1, e.pct || 0), bytes: e.bytes || 0 }); }));
+    const r = await track(id, job('scan', module, { roots: S.settings.roots, ...args }, (e) => { if (same(id, n)) set(id, { path: e.path || S[id].path, pct: Math.min(1, e.pct || 0), bytes: e.bytes || 0 }); }));
     if (!same(id, n)) return;
     if (!r) { set(id, { phase: 'intro' }); return; }
     await atLeast(t0, 1500);
@@ -175,22 +176,25 @@ export async function scan(id, args) {
   } catch (e) { if (same(id, n)) set(id, { phase: 'intro' }); fail(e); }
 }
 
-export async function act(id, args, list) {
+// how: another kind of job or another module than the page itself, and what its end panel has to know
+export async function act(id, args, list, how = {}) {
   const n = fresh(id);
   const items = (list || []).map((i) => ({ ...i, state: 'wait' }));
-  set(id, { phase: 'run', pct: 0, path: '', run: { items: [...items] } });
+  set(id, { phase: 'run', pct: 0, path: '', run: { items: [...items], how } });
   const t0 = performance.now();
   try {
-    const r = await track(id, job('run', id, args, (e) => { if (!same(id, n)) return; mark(items, e); set(id, { pct: Math.min(1, e.pct || 0), path: e.path || '', run: { items: [...items] } }); }));
+    const r = await track(id, job(how.kind || 'run', how.module || id, args, (e) => { if (!same(id, n)) return; mark(items, e); set(id, { pct: Math.min(1, e.pct || 0), path: e.path || '', run: { items: [...items], how } }); }));
     if (!same(id, n)) return;
     await atLeast(t0, 1500);
-    set(id, { phase: 'done', run: { ...(r || { bytes: 0, count: 0 }), kind: args.kind || id, stopped: !r } });
-  } catch (e) { if (same(id, n)) set(id, { phase: 'results' }); fail(e); }
+    set(id, { phase: 'done', run: { ...(r || { bytes: 0, count: 0 }), how, stopped: !r || !!r.stopped } });
+  } catch (e) { if (same(id, n)) set(id, { phase: id === 'sort' ? 'intro' : 'results' }); fail(e); }
   loadActivity().catch(() => {});
   refreshInfo().catch(() => {});
 }
 export function halt(id) {
   const p = S[id].phase;
+  // moving ends after the file at hand, so that what has been done can be shown and put back
+  if (p === 'run' && id === 'sort' && running[id]) { running[id].stop(true); return; }
   stop(id);
   set(id, { phase: p === 'run' && S[id].result ? 'results' : 'intro', pct: 0, path: '' });
 }

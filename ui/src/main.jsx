@@ -3,7 +3,8 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { Background, BigButton, Grips, Lights, Sidebar } from './shell.jsx';
 import { SmartTiles } from './smart.jsx';
-import { Activity, Done, Intro, Results, Scanning, Tools, describe } from './pages.jsx';
+import { Activity, Done, Intro, Results, Scanning, Tools, arrange, describe } from './pages.jsx';
+import { AskWay, MergeBox, SortDone, SortPick, SortPlan, canMerge, mergeView, openMerge, pickFolder, putBack, runMerge, runSort, sortGroups, sortTotals, startSort } from './sort.jsx';
 import { Confirm, Manager, Toggle } from './manager.jsx';
 import { LensMap, LensPick } from './lens.jsx';
 import { Consent, FactList, NewsPill, NewsRow, answer } from './online.jsx';
@@ -82,12 +83,13 @@ function App() {
       });
     },
     trash: (mod, rows, bytes) => ask({ title: t.confirmDelete(t.items(num(rows.length)), size(bytes)), text: t.confirmBin, yes: t.toBin }, () => { setMgr(null); act(mod, { trash: rows.map((r) => r.id), bytes }, rows.map((r) => ({ id: r.id, name: r.name, glyph: r.glyph, bytes: r.bytes }))); }),
+    merge: (folders) => { setMgr(null); setRoute('sort'); play('glide'); if (S.sort.phase === 'results' || S.sort.phase === 'done') over('sort'); openMerge(folders); },
     online: (rows, bytes) => ask({ title: `${t.cloud.f[1][1]}: ${t.items(num(rows.length))} (${size(bytes)})`, text: t.cloud.f[2][1], yes: t.run }, () => { setMgr(null); act('cloud', { online: rows.map((r) => r.id), bytes }, rows.map((r) => ({ id: r.id, name: r.name, glyph: r.glyph, bytes: r.bytes }))); }),
   });
 
   // the side bar tells what each page is doing
   const badges = {};
-  for (const id of ['smart', 'cleanup', 'protection', 'performance', 'apps', 'clutter', 'lens', 'cloud']) {
+  for (const id of ORDER) {
     const m = S[id];
     if (m.phase === 'scan' || m.phase === 'run' || m.phase === 'leave') badges[id] = { kind: 'pie', pct: m.pct };
     else if (m.phase === 'done') badges[id] = { kind: 'done' };
@@ -98,19 +100,24 @@ function App() {
   let big = { hidden: true, label: t.scan };
   if (isMod && !mgr) {
     const smart = route === 'smart';
-    if (phase === 'intro') big = { label: t.scan, on: () => (smart ? smartScan() : route === 'lens' ? scan('lens', { path: firstDrive() }) : scan(route)) };
+    const merging = route === 'sort' && S.sort.mode === 'merge';
+    if (phase === 'intro' && route === 'sort') big = { label: t.sort.choose, on: () => pickFolder(t).then((p) => p && startSort(p, t)) };
+    else if (phase === 'intro') big = { label: t.scan, on: () => (smart ? smartScan() : route === 'lens' ? scan('lens', { path: firstDrive() }) : scan(route)) };
     else if (phase === 'leave' || busy) big = { label: t.stop, pct: phase === 'leave' ? 0 : st.pct, on: () => (smart ? smartStop() : halt(route)) };
     else if (phase === 'results' && smart) big = { label: t.run, off: !Object.values(S.smart.checked).some(Boolean), on: smartRun };
     if (phase === 'results' && smart && big.off) big = { hidden: true, label: t.run };
+    if (phase === 'results' && route === 'sort') big = merging ? { label: t.sort.goMerge, hidden: !canMerge(st.result), on: () => runMerge(t) } : { label: t.sort.go, hidden: !sortTotals().files, on: runSort };
   }
 
   // one description per result, for the cards and for the manager
   const need = mgr ? mgr.id : phase === 'results' && route !== 'smart' && route !== 'lens' ? route : null;
-  const info = need && S[need].result ? describe(need, S[need].result, t, uiFor(need)) : null;
+  const sorting = need === 'sort' && S.sort.mode === 'sort';
+  const info = !need || !S[need].result ? null : sorting ? { groups: sortGroups(t), act: { label: t.sort.go, run: () => { setMgr(null); runSort(); } } } : need === 'sort' ? arrange(mergeView(t, uiFor(need))) : describe(need, S[need].result, t, uiFor(need));
   const title = mgr ? (t[mgr.id].manager || t[mgr.id].name) : t[route].name;
   const review = (id) => setMgr({ id, group: { cleanup: 'system', protection: S.smart.found.protection && S.smart.found.protection.disks.some((d) => d.state !== 'ok') ? 'health' : 'guards', performance: 'tasks', apps: S.smart.found.apps && S.smart.found.apps.updates.length ? 'updates' : 'uninstall', clutter: 'dups' }[id] });
   const openTool = (m, g) => {
     setRoute(m);
+    if (m === 'sort') { if (g) openMerge(); return; }
     if (g && S[m].result) { S[m].phase = 'results'; setMgr({ id: m, group: g }); return; }
     if (g) { scan(m).then(() => { if (S[m].phase === 'results') setMgr({ id: m, group: g }); }); return; }
   };
@@ -134,24 +141,29 @@ function App() {
           <main>
             {isMod && !mgr && (phase === 'intro' || phase === 'leave') && <Intro id={route} out={phase === 'leave'} key={route} />}
             {route === 'lens' && phase === 'intro' && !mgr && <LensPick start={(p) => scan('lens', { path: p })} />}
-            {isMod && !mgr && route !== 'smart' && busy && <Scanning id={route} st={st} acting={phase === 'run'} />}
-            {info && !mgr && <Results id={need} d={info} elevated={S.info && S.info.elevated} key={need} />}
+            {route === 'sort' && phase === 'intro' && !mgr && <SortPick />}
+            {isMod && !mgr && route !== 'smart' && busy && <Scanning id={route} st={st} acting={phase === 'run'} texts={route === 'sort' ? sortWords(st, t.sort) : null} />}
+            {sorting && info && !mgr && <SortPlan open={(g) => setMgr({ id: 'sort', group: g })} />}
+            {info && !sorting && !mgr && <Results id={need} d={info} elevated={S.info && S.info.elevated} big={need === 'sort'} key={need} />}
             {route === 'lens' && phase === 'results' && !mgr && <LensMap root={st.result.path} key={st.result.path} ask={ask} remove={(l, b) => act('lens', { trash: l.map((x) => x.path), bytes: b }, l.map((x) => ({ id: x.path, name: x.name, glyph: x.dir ? 'folder' : 'doc', bytes: x.bytes })))} />}
-            {isMod && route !== 'smart' && phase === 'done' && !mgr && <Done id={route} st={st} close={() => over(route)} log={() => go('activity')} />}
+            {route === 'sort' && phase === 'done' && !mgr && <SortDone st={st} close={() => over(route)} log={() => go('activity')} />}
+            {isMod && route !== 'smart' && route !== 'sort' && phase === 'done' && !mgr && <Done id={route} st={st} close={() => over(route)} log={() => go('activity')} />}
             {route === 'smart' && phase !== 'intro' && phase !== 'leave' && (
               <SmartTiles phase={phase} active={S.smart.active} found={S.smart.found} path={S.smart.path} view={view} jobs={S.smart.jobs} runInfo={S.smart.runInfo} show={tilesIn}
                 checked={S.smart.checked} toggle={(id) => set('smart', { checked: { ...S.smart.checked, [id]: !S.smart.checked[id] } })} review={review} />
             )}
             {headline && <h2 class="headline" key={headline}>{headline}</h2>}
             {route === 'smart' && phase === 'done' && !mgr && <Glass as="button" class="btn small viewlog nodrag" radius={9} bezel={6} thick={8} onClick={() => go('activity')}>{t.viewLog}</Glass>}
-            {route === 'activity' && <Activity />}
+            {route === 'activity' && <Activity back={(e) => ask({ title: t.sort.backAsk, text: t.sort.backText, yes: t.sort.putBack }, () => { go('sort'); if (!/scan|run|leave/.test(S.sort.phase)) putBack(e.undo); })} />}
             {route === 'tools' && <Tools open={openTool} />}
-            {mgr && info && <Manager key={`${mgr.id}${mgr.group}`} id={mgr.id} title={t[mgr.id].manager} groups={info.groups} start={mgr.group} act={info.act} close={() => setMgr(null)} />}
+            {mgr && info && <Manager key={`${mgr.id}${mgr.group}`} id={mgr.id} title={t[mgr.id].manager} groups={info.groups} start={mgr.group} act={info.act} close={() => setMgr(null)} {...(sorting ? { picked: S.sort.sel, onPick: (s) => { S.sort.sel = s; bump(); } } : {})} />}
           </main>
           {gear && <Settings t={t} close={() => setGear(false)} />}
           {asking && S.settings.stats === undefined && <Consent />}
+          {S.sort.ask && <AskWay close={() => { S.sort.ask = null; bump(); }} />}
+          {route === 'sort' && S.sort.box && S.sort.box.open && <MergeBox close={() => { S.sort.box.open = false; bump(); }} />}
           {q && <Confirm q={q} done={(ok) => { const f = q.run; setQ(null); if (ok) f(); }} />}
-          {S.error && <div class="toast" onClick={() => { S.error = null; bump(); }}><Line name="warn" size={17} /><span><b>{t.errTitle}</b><small dir="auto">{S.error}</small></span><Line name="close" size={13} /></div>}
+          {S.error && <div class="toast" onClick={() => { S.error = null; bump(); }}><Line name="warn" size={17} /><span><b>{t.errTitle}</b><small dir="auto">{t.sort.place[(/^place:(\w+)$/.exec(S.error) || [])[1]] || S.error}</small></span><Line name="close" size={13} /></div>}
         </div>
         <span class="edge" />
         <BigButton label={big.label} hue={route} pct={big.pct} hidden={big.hidden} disabled={big.off} onClick={big.on} />
@@ -163,6 +175,7 @@ function App() {
 import { itemGlyph, itemName } from './names.js';
 const names = (i, t) => itemName(i, t);
 const glyphs = (i) => itemGlyph(i, i.id.startsWith('bin:') ? 'bins' : i.id.startsWith('app:') ? 'apps' : 'dev');
+const sortWords = (st, w) => { const how = (st.run && st.run.how) || {}; return { ...w, look: S.sort.mode === 'merge' ? w.lookMerge : w.look, act: how.kind === 'back' ? w.actBack : how.module === 'merge' ? w.actMerge : w.act }; };
 const firstDrive = () => { const d = (S.info && S.info.drives) || []; return d.length ? d[0].id : 'C:\\'; };
 
 function Settings({ t, close }) {
