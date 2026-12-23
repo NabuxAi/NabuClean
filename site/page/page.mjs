@@ -98,9 +98,9 @@ const plain = (t, k, sky, hot) => `
     <dl>${t[k].list.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>
 </section>`;
 
-// This chapter shows the AI sorting by subject. The page only tells of what works, so it waits until the gateway knows our
-// key; until then the program sorts by type, and says so.
-const AI = false;
+// This chapter shows the AI sorting by subject. The page only tells of what works: when our gateway does not answer for a
+// longer time, false takes the chapter out. The program itself then sorts by type, and says so.
+const AI = true;
 const heap = (t) => `
 <section class="heap" id="sort" data-sky="sort" data-scene="heap" style="--hot:#ffd970">
   <div class="pin"><div class="wrap">

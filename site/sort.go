@@ -137,6 +137,7 @@ Rules:
 - Ask what a file is for, not only what type it is: bills, one project, one course, one trip, work, screenshots, camera, installers, books, music, films.
 - Few folders: 3 to 10 for everything together, each with a clear meaning. Never one folder for each file. No folder called "Other" or "Misc": leave out what you cannot place.
 - Every number at most once.
+- A file belongs to a trip, a project or an event only when its name says so. A photo that has only a number belongs to the camera.
 - Where a folder from have or before fits, use exactly its name. Otherwise a new short name of one to three words in %s, without slashes, digits in front, emoji or quotation marks. Keep names of brands and people as they are written in the files.
 - Files that only work together belong together: a program and its libraries, the parts of one archive, a film and its subtitles.`
 
@@ -146,7 +147,7 @@ const sortCall = `{"type":"function","function":{"name":"put_in_folders","descri
 "parameters":{"type":"object","required":["folders"],"properties":{"folders":{"type":"array","items":{"type":"object","required":["name","files"],
 "properties":{"name":{"type":"string","description":"the name of the folder"},"files":{"type":"array","items":{"type":"integer"},"description":"the numbers i of its files"}}}}}}}}`
 
-var sortLanguages = map[string]string{"en": "English", "fa": "Persian (Farsi), written the way Persian computer users name folders"}
+var sortLanguages = map[string]string{"en": "English", "fa": "Persian (Farsi), the way Persian computer users name folders and with the half-space where it belongs, such as کتاب‌ها"}
 
 func (s *sorter) ask(ctx context.Context, q sortQuestion) ([]sortFolder, error) {
 	lang, ok := sortLanguages[q.Lang]
