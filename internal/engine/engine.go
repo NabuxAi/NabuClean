@@ -1,0 +1,354 @@
+// Package engine is everything NabuClean does to the computer. The window only shows what comes from here.
+//
+// Rules it lives by: numbers are measured, never invented; personal files only go to the Recycle Bin; caches are
+// deleted for good, but only from places listed in rules.go; links are never followed; files in use are skipped.
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// Version is shown in the settings.
+const Version = "1.0.0"
+
+// Event is what a running job tells the window.
+type Event struct {
+	Job      string   `json:"job"`
+	Type     string   `json:"type"` // progress, done, error
+	Pct      float64  `json:"pct"`
+	Path     string   `json:"path,omitempty"`
+	Bytes    int64    `json:"bytes,omitempty"`
+	Count    int64    `json:"count,omitempty"`
+	Item     string   `json:"item,omitempty"`
+	ItemPct  float64  `json:"itemPct,omitempty"`
+	Finished []string `json:"finished,omitempty"`
+	Failed   []string `json:"failed,omitempty"`
+	Stopped  bool     `json:"stopped,omitempty"`
+	Error    string   `json:"error,omitempty"`
+	Result   any      `json:"result,omitempty"`
+}
+
+// Outcome is the end of every cleaning job.
+type Outcome struct {
+	Bytes   int64    `json:"bytes"`
+	Count   int64    `json:"count"`
+	Items   []string `json:"items"`
+	Failed  []string `json:"failed"`
+	Skipped int64    `json:"skipped"`
+	Threats int      `json:"threats,omitempty"`
+}
+
+// Engine keeps the running jobs and what the last scans found.
+type Engine struct {
+	Solid bool // the window has no see-through edges
+	dir   string
+	emit  func(Event)
+
+	mu       sync.Mutex
+	jobs     map[string]context.CancelFunc
+	settings Settings
+	log      []Entry
+	junk     map[string]*rule
+	clutter  *clutterIndex
+	tree     *tree
+	cloud    map[string]cloudFile
+	startup  map[string]startupEntry
+	programs map[string]program
+	procs    map[string][]uint32
+	tasksRun map[string]int64
+}
+
+// New opens the engine with its small data folder.
+func New(dir string, emit func(Event)) *Engine {
+	e := &Engine{dir: dir, emit: emit, jobs: map[string]context.CancelFunc{}, junk: map[string]*rule{}, tasksRun: map[string]int64{}}
+	_ = os.MkdirAll(dir, 0o755)
+	e.load("settings.json", &e.settings)
+	e.load("activity.json", &e.log)
+	e.load("tasks.json", &e.tasksRun)
+	if e.tasksRun == nil {
+		e.tasksRun = map[string]int64{}
+	}
+	return e
+}
+
+func (e *Engine) load(name string, v any) {
+	if b, err := os.ReadFile(filepath.Join(e.dir, name)); err == nil {
+		_ = json.Unmarshal(b, v)
+	}
+}
+
+func (e *Engine) save(name string, v any) error {
+	b, err := json.MarshalIndent(v, "", " ")
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(e.dir, name+".new")
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(e.dir, name))
+}
+
+// Call answers one question from the window.
+func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%s: %v", method, r)
+			e.note(fmt.Sprintf("panic in %s: %v\n%s", method, r, debug.Stack()))
+		}
+	}()
+	if len(args) == 0 {
+		args = json.RawMessage("{}")
+	}
+	var a struct {
+		Job, Kind, Module, Path, ID, URI string
+		Enabled                          bool
+		Args                             json.RawMessage
+	}
+	if method != "SaveSettings" {
+		if err := json.Unmarshal(args, &a); err != nil {
+			return nil, err
+		}
+	}
+	switch method {
+	case "Info":
+		return e.info(), nil
+	case "Settings":
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.settings, nil
+	case "SaveSettings":
+		var s Settings
+		if err := json.Unmarshal(args, &s); err != nil {
+			return nil, err
+		}
+		s.tidy()
+		e.mu.Lock()
+		e.settings = s
+		e.mu.Unlock()
+		return s, e.save("settings.json", s)
+	case "Start":
+		return struct{}{}, e.start(a.Job, a.Kind, a.Module, a.Args)
+	case "Stop":
+		e.mu.Lock()
+		if c := e.jobs[a.Job]; c != nil {
+			c()
+		}
+		e.mu.Unlock()
+		return struct{}{}, nil
+	case "Activity":
+		return e.activity(), nil
+	case "LensOpen":
+		return e.lensOpen(a.Path)
+	case "Reveal":
+		return struct{}{}, reveal(a.Path)
+	case "OpenSettings":
+		return struct{}{}, openSettings(a.URI)
+	case "Startup":
+		return e.setStartup(a.ID, a.Enabled)
+	case "Quit":
+		return struct{}{}, e.quit(a.ID)
+	case "Uninstall":
+		return struct{}{}, e.uninstall(a.ID)
+	}
+	return nil, errors.New("unknown method " + method)
+}
+
+func (e *Engine) start(id, kind, module string, args json.RawMessage) error {
+	if id == "" {
+		return errors.New("a job needs an id")
+	}
+	if len(args) == 0 {
+		args = json.RawMessage("{}")
+	}
+	var a jobArgs
+	if err := json.Unmarshal(args, &a); err != nil {
+		return err
+	}
+	f := e.job(kind, module)
+	if f == nil {
+		return fmt.Errorf("unknown job %s %s", kind, module)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	e.mu.Lock()
+	e.jobs[id] = cancel
+	e.mu.Unlock()
+	go func() {
+		r := newReporter(id, e.emit)
+		var res any
+		var err error
+		func() {
+			defer func() {
+				if p := recover(); p != nil {
+					err = fmt.Errorf("%s: %v", module, p)
+					e.note(fmt.Sprintf("panic in %s %s: %v\n%s", kind, module, p, debug.Stack()))
+				}
+			}()
+			res, err = f(ctx, r, a)
+		}()
+		r.close()
+		stopped := ctx.Err() != nil
+		cancel()
+		e.mu.Lock()
+		delete(e.jobs, id)
+		e.mu.Unlock()
+		if out, ok := res.(*Outcome); ok && out != nil && kind == "run" {
+			e.record(module, out)
+		}
+		switch {
+		case stopped:
+			e.emit(Event{Job: id, Type: "done", Stopped: true, Result: res})
+		case err != nil:
+			e.emit(Event{Job: id, Type: "error", Error: err.Error()})
+		default:
+			e.emit(Event{Job: id, Type: "done", Pct: 1, Result: res})
+		}
+	}()
+	return nil
+}
+
+type jobArgs struct {
+	Items  []string `json:"items"`
+	Trash  []string `json:"trash"`
+	Online []string `json:"online"`
+	Roots  []string `json:"roots"`
+	Path   string   `json:"path"`
+	Bytes  int64    `json:"bytes"`
+	Quick  bool     `json:"quick"`
+}
+
+type jobFunc func(context.Context, *reporter, jobArgs) (any, error)
+
+func (e *Engine) job(kind, module string) jobFunc {
+	return map[string]jobFunc{
+		"scan cleanup": e.scanCleanup, "run cleanup": e.runCleanup,
+		"scan protection": e.scanProtection, "run protection": e.runProtection,
+		"scan performance": e.scanPerformance, "run performance": e.runPerformance,
+		"scan apps": e.scanApps, "run apps": e.runApps,
+		"scan clutter": e.scanClutter, "run clutter": e.runClutter,
+		"scan lens": e.scanLens, "run lens": e.runLens,
+		"scan cloud": e.scanCloud, "run cloud": e.runCloud,
+	}[kind+" "+module]
+}
+
+// StopAll ends every job, for closing the window.
+func (e *Engine) StopAll() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, c := range e.jobs {
+		c()
+	}
+}
+
+// note writes a line into the small log file, for finding faults later.
+func (e *Engine) note(s string) {
+	f, err := os.OpenFile(filepath.Join(e.dir, "log.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s %s\n", time.Now().Format("2006-01-02 15:04:05"), s)
+}
+
+// reporter gathers progress from many workers and passes it on about sixteen times a second.
+type reporter struct {
+	job     string
+	emit    func(Event)
+	bytes   atomic.Int64
+	count   atomic.Int64
+	skipped atomic.Int64
+	pct     atomic.Uint64 // millionths
+	path    atomic.Value
+	mu      sync.Mutex
+	item    string
+	itemPct float64
+	done    []string
+	failed  []string
+	stop    chan struct{}
+	ended   sync.WaitGroup
+}
+
+func newReporter(job string, emit func(Event)) *reporter {
+	r := &reporter{job: job, emit: emit, stop: make(chan struct{})}
+	r.path.Store("")
+	r.ended.Add(1)
+	go func() {
+		defer r.ended.Done()
+		t := time.NewTicker(60 * time.Millisecond)
+		defer t.Stop()
+		var last Event
+		for {
+			select {
+			case <-r.stop:
+				return
+			case <-t.C:
+				ev := r.event()
+				if ev.Pct != last.Pct || ev.Path != last.Path || ev.Item != last.Item || ev.ItemPct != last.ItemPct || len(ev.Finished) != len(last.Finished) || len(ev.Failed) != len(last.Failed) {
+					r.emit(ev)
+					last = ev
+				}
+			}
+		}
+	}()
+	return r
+}
+
+func (r *reporter) event() Event {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return Event{Job: r.job, Type: "progress", Pct: float64(r.pct.Load()) / 1e6, Path: r.path.Load().(string), Bytes: r.bytes.Load(), Count: r.count.Load(),
+		Item: r.item, ItemPct: r.itemPct, Finished: append([]string(nil), r.done...), Failed: append([]string(nil), r.failed...)}
+}
+func (r *reporter) close() { close(r.stop); r.ended.Wait() }
+
+func (r *reporter) at(p float64) {
+	if p < 0 {
+		p = 0
+	}
+	if p > 1 {
+		p = 1
+	}
+	for {
+		old := r.pct.Load()
+		n := uint64(p * 1e6)
+		if n <= old || r.pct.CompareAndSwap(old, n) {
+			return
+		}
+	}
+}
+func (r *reporter) on(path string) { r.path.Store(filepath.Base(path)) }
+func (r *reporter) begin(item string) {
+	r.mu.Lock()
+	r.item, r.itemPct = item, 0
+	r.mu.Unlock()
+}
+func (r *reporter) part(p float64) {
+	r.mu.Lock()
+	if p > r.itemPct {
+		r.itemPct = min(1, p)
+	}
+	r.mu.Unlock()
+}
+func (r *reporter) end(item string, err error) {
+	r.mu.Lock()
+	if err != nil {
+		r.failed = append(r.failed, item)
+	}
+	r.done = append(r.done, item)
+	r.item, r.itemPct = "", 0
+	r.mu.Unlock()
+}
+func (r *reporter) outcome(items []string) *Outcome {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return &Outcome{Bytes: r.bytes.Load(), Count: r.count.Load(), Items: items, Failed: append([]string{}, r.failed...), Skipped: r.skipped.Load()}
+}
