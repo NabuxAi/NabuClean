@@ -2,6 +2,7 @@ package engine
 
 import (
 	"net/netip"
+	"slices"
 	"strings"
 	"unsafe"
 
@@ -12,6 +13,7 @@ import (
 var (
 	iphlpapi         = windows.NewLazySystemDLL("iphlpapi.dll")
 	procSetNames     = iphlpapi.NewProc("SetInterfaceDnsSettings")
+	procCard         = iphlpapi.NewProc("GetIfEntry2Ex")
 	tcpKey, tcp6Key  = `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\`, `SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\`
 	flushNames       = func() { procFlushDNS.Call() }
 	ethernet, wifi   = uint32(6), uint32(71)
@@ -35,23 +37,24 @@ func mainAdapter() (adapter, bool) {
 			return adapter{}, false
 		}
 	}
-	var best *windows.IpAdapterAddresses
+	var cards []card
+	var found []*windows.IpAdapterAddresses
 	for x := first; x != nil; x = x.Next {
 		if x.OperStatus != windows.IfOperStatusUp || (x.IfType != ethernet && x.IfType != wifi) || x.FirstGatewayAddress == nil || x.FirstDnsServerAddress == nil {
 			continue
 		}
-		what := strings.ToLower(windows.UTF16PtrToString(x.Description))
-		if strings.Contains(what, "hyper-v") || strings.Contains(what, "virtualbox") || strings.Contains(what, "vmware") || strings.Contains(what, "tap-") || strings.Contains(what, "wintun") {
-			continue
-		}
-		if best == nil || x.Ipv4Metric < best.Ipv4Metric {
-			best = x
-		}
+		c := card{index: x.IfIndex, metric: x.Ipv4Metric, what: strings.ToLower(windows.UTF16PtrToString(x.Description))}
+		c.real = hardware(c)
+		cards, found = append(cards, c), append(found, x)
 	}
-	if best == nil {
+	way := uint32(0)
+	_ = windows.GetBestInterfaceEx(&windows.SockaddrInet4{Addr: [4]byte{8, 8, 8, 8}}, &way)
+	i, tunnel := pickCard(cards, way)
+	if i < 0 {
 		return adapter{}, false
 	}
-	a := adapter{guid: windows.BytePtrToString(best.AdapterName), name: windows.UTF16PtrToString(best.FriendlyName), manual: procSetNames.Find() == nil}
+	best := found[i]
+	a := adapter{guid: windows.BytePtrToString(best.AdapterName), name: windows.UTF16PtrToString(best.FriendlyName), vpn: tunnel, manual: procSetNames.Find() == nil}
 	for d := best.FirstDnsServerAddress; d != nil; d = d.Next {
 		ip, ok := netip.AddrFromSlice(d.Address.IP())
 		ip = ip.Unmap()
@@ -65,11 +68,18 @@ func mainAdapter() (adapter, bool) {
 	}
 	a.set4 = regText(registry.LOCAL_MACHINE, tcpKey+a.guid, "NameServer")
 	a.set6 = regText(registry.LOCAL_MACHINE, tcp6Key+a.guid, "NameServer")
-	way := uint32(0)
-	if windows.GetBestInterfaceEx(&windows.SockaddrInet4{Addr: [4]byte{8, 8, 8, 8}}, &way) == nil && way != 0 && way != best.IfIndex {
-		a.vpn = true
-	}
 	return a, true
+}
+
+// hardware tells whether a card is a part of the PC.
+func hardware(c card) bool {
+	if procCard.Find() == nil {
+		row := windows.MibIfRow2{InterfaceIndex: c.index}
+		if windows.GetIfEntry2Ex(windows.MibIfEntryNormalWithoutStatistics, &row) == nil {
+			return row.InterfaceAndOperStatusFlags&1 != 0
+		}
+	}
+	return !slices.ContainsFunc([]string{"virtual", "tunnel", "tap-", "wintun", "vmware", "hyper-v"}, func(s string) bool { return strings.Contains(c.what, s) })
 }
 
 type nameSettings struct { // DNS_INTERFACE_SETTINGS

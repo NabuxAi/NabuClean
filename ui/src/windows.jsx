@@ -123,7 +123,7 @@ export function Starts({ boots, small }) {
       {table ? (
         <div class="st-table"><table>
           <thead><tr><th>{w.dateOf}</th><th>{w.desktop}</th><th>{w.quiet}</th><th>{w.whole}</th></tr></thead>
-          <tbody>{[...l].reverse().map((b) => <tr key={b.time}><td>{dateTime(b.time / 1000)}</td><td>{secs(b.desktop, w)}</td><td>{secs(b.quiet, w)}</td><td>{secs(b.desktop + b.quiet, w)}</td></tr>)}</tbody>
+          <tbody>{[...l].reverse().map((b) => <tr key={b.time}><td>{dateTime(b.time)}</td><td>{secs(b.desktop, w)}</td><td>{secs(b.quiet, w)}</td><td>{secs(b.desktop + b.quiet, w)}</td></tr>)}</tbody>
         </table></div>
       ) : (
         <div class="st-plot">
@@ -131,11 +131,11 @@ export function Starts({ boots, small }) {
           <div class="st-cols" onPointerLeave={() => setAt(-1)}>
             {l.map((b, i) => (
               <span class={`st-col ${at === i ? 'on' : ''}`} key={b.time} tabIndex={0} role="img" onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onBlur={() => setAt(-1)} onKeyDown={key}
-                aria-label={`${dateTime(b.time / 1000)}: ${w.whole} ${secs(b.desktop + b.quiet, w)}, ${w.desktop} ${secs(b.desktop, w)}, ${w.quiet} ${secs(b.quiet, w)}`}>
+                aria-label={`${dateTime(b.time)}: ${w.whole} ${secs(b.desktop + b.quiet, w)}, ${w.desktop} ${secs(b.desktop, w)}, ${w.quiet} ${secs(b.quiet, w)}`}>
                 {(i === last || i === slowest) && at < 0 && <em style={{ bottom: `${(all[i] / top) * 100}%` }}>{secs(all[i] * 1000, w)}</em>}
                 {bar(b, i)}
-                <small>{(last - i) % every === 0 ? new Intl.DateTimeFormat(lang() === 'fa' ? 'fa-IR' : 'en-GB', { day: 'numeric', month: 'short' }).format(b.time) : ''}</small>
-                {at === i && <span class={`st-tip ${i < l.length / 2 ? '' : 'end'}`}><b>{secs(b.desktop + b.quiet, w)}</b><span>{dateTime(b.time / 1000)}</span><span><i class="d" />{w.desktop}<em>{secs(b.desktop, w)}</em></span><span><i class="q" />{w.quiet}<em>{secs(b.quiet, w)}</em></span></span>}
+                <small>{(last - i) % every === 0 ? new Intl.DateTimeFormat(lang() === 'fa' ? 'fa-IR' : 'en-GB', { day: 'numeric', month: 'short' }).format(b.time * 1000) : ''}</small>
+                {at === i && <span class={`st-tip ${i < l.length / 2 ? '' : 'end'}`}><b>{secs(b.desktop + b.quiet, w)}</b><span>{dateTime(b.time)}</span><span><i class="d" />{w.desktop}<em>{secs(b.desktop, w)}</em></span><span><i class="q" />{w.quiet}<em>{secs(b.quiet, w)}</em></span></span>}
               </span>
             ))}
           </div>
@@ -175,7 +175,7 @@ const SWITCH = {
   extensions: 'doc', old_menu: 'menu', end_task: 'power', taskbar_left: 'app', widgets: 'store', this_pc: 'disk', sticky_keys: 'key', game_dvr: 'video', edge_idle: 'globe', long_paths: 'folder',
 };
 const GLYPH = { ads: 'ads', privacy: 'eye', ai: 'spark', driver: 'chip', linux: 'linux', docker: 'layers', sleep: 'moon', page: 'disk', restore: 'back', search: 'search', app: 'app', service: 'wrench', device: 'plug' };
-const NONE = { switches: [], squeeze: [], space: [], names: { list: [] }, boots: { state: 'none', list: [], slow: [] }, crashes: [], menu: [], devices: [], bytes: 0 };
+const NONE = { switches: [], squeeze: [], space: [], names: { list: [] }, boots: { state: 'none', list: [], cut: [], slow: [] }, crashes: [], menu: [], devices: [], bytes: 0 };
 
 export function windowsView(r, t, ui) {
   const w = t.win, first = !r;
@@ -223,13 +223,15 @@ export function windowsView(r, t, ui) {
   };
 
   // starts
-  const b = r.boots, now = b.list[b.list.length - 1];
-  const slow = b.slow.map((s, i) => ({ id: `b${i}`, name: s.name, sub: [w.brake[s.kind], s.maker, w.ofStarts(num(s.count))].filter(Boolean).join(' · '), glyph: GLYPH[s.kind], icon: s.icon, path: s.path, right: w.extra(secs(s.extra, w)), button: s.kind === 'app' ? { label: w.toStartup, run: () => ui.tool('performance', 'startup') } : null }));
+  const b = r.boots, seen = b.list[b.list.length - 1];
+  const lost = (b.cut || []).filter((x) => !seen || x > seen.time).length;   // the newest starts, when Windows did not see their end
+  const now = lost ? null : seen;
+  const slow = b.slow.map((s, i) => ({ id: `b${i}`, name: s.name, sub: [s.part ? w.ofWindows : w.brake[s.kind], s.maker, w.ofStarts(num(s.count))].filter(Boolean).join(' · '), glyph: GLYPH[s.kind], icon: s.icon, path: s.path, right: w.extra(secs(s.extra, w)), button: s.kind === 'app' && !s.part ? { label: w.toStartup, run: () => ui.tool('performance', 'startup') } : null }));
 
   // crashes
   const broke = sum(r.crashes, (c) => c.count);
   const crashName = (c) => (c.kind === 'power' ? w[c.why] : c.kind === 'blue' ? `${w.blue}: ${c.name}` : c.name);
-  const crashRows = r.crashes.map((c) => { const y = w.why[c.why] || w.why.self; return { id: c.id, own: c.kind === 'blue' || c.kind === 'power', name: crashName(c), lead: y[0], sub: y[1], glyph: c.kind === 'blue' ? 'crash' : c.kind === 'power' ? 'power' : 'app', icon: c.icon, state: c.kind === 'blue' ? 'bad' : c.kind === 'power' ? 'warn' : null, right: [c.count > 1 && w.times(num(c.count)), ago(c.last)].filter(Boolean).join(' · '), path: c.path, tip: [c.code, c.file].filter(Boolean).join('  ') }; });
+  const crashRows = r.crashes.map((c) => { const y = w.why[c.why] || w.why.self; return { id: c.id, own: c.kind === 'blue' || c.kind === 'power', name: crashName(c), lead: y[0], sub: typeof y[1] === 'function' ? y[1](whole(c.file)) : y[1], glyph: c.kind === 'blue' ? 'crash' : c.kind === 'power' ? 'power' : 'app', icon: c.icon, state: c.kind === 'blue' ? 'bad' : c.kind === 'power' ? 'warn' : null, right: [c.count > 1 && w.times(num(c.count)), ago(c.last)].filter(Boolean).join(' · '), path: c.path, tip: [c.code, c.file].filter(Boolean).join('  ') }; });
 
   // name servers
   const n = r.names, ns = (s) => (w.dns[s.id] || [s.id, '']);
@@ -261,7 +263,7 @@ export function windowsView(r, t, ui) {
       card('sw', 'switches', 'ads', nags.length ? w.nuisances(num(nags.length)) : w.calm, w.nuisancesText, { trio: [nags.length ? 'ads' : 'shieldok', 'eye', 'spark'], go: nags.length ? (can.length ? quiet : admin) : null, goLabel: w.off }),
       card('sq', 'squeeze', 'shrink', big.length ? w.canShrink(size(gain)) : w.shrunk, r.later ? w.later(num(r.later)) : w.shrinkText, { side: icons.length > 1 ? <span class="b-icons">{icons.map((s) => <img key={s.id} src={s.icon} alt="" />)}</span> : <Glyph name="shrink" tone="windows" size={86} /> }),
       card('sp', 'space', 'layers', hiddenBytes ? w.hidden(size(hiddenBytes)) : w.hiddenNone, w.hiddenText),
-      card('bo', 'boots', 'power', now ? w.startsIn(secs(now.desktop + now.quiet, w)) : w.startsNone, b.state === 'locked' ? w.startsLocked : !now ? w.startsEmpty : slow.length ? w.heldBy(list(b.slow.slice(0, 2).map((s) => whole(s.name)))) : w.noBrakes, { side: b.list.length > 1 ? <Starts boots={b} small /> : null }),
+      card('bo', 'boots', 'power', now ? w.startsIn(secs(now.desktop + now.quiet, w)) : w.startsNone, b.state === 'locked' ? w.startsLocked : b.state !== 'ok' ? w.startsEmpty : slow.length ? w.heldBy(list(b.slow.slice(0, 2).map((s) => whole(s.name)))) : lost ? w.clock(num(lost)) : w.noBrakes, { side: b.list.length > 1 && !lost ? <Starts boots={b} small /> : null }),
       card('dn', 'names', 'dns', ...(!n.adapter ? [w.noNet, w.g.names[1]] : faster ? [w.fastest(ns(best)[0]), mine && good(mine) ? w.dnsText(ms(mine), ms(best)) : w.dnsFine(ms(best))] : mine && good(mine) ? [w.fastNow, w.dnsFine(ms(mine))] : n.vpn ? [w.vpnOn, w.vpn] : [w.nobody, w.nobodyText])),
       card('cr', 'crashes', 'crash', broke ? w.crashed(num(broke)) : w.crashedNone, broke ? list([...r.crashes].sort((x, y) => y.count - x.count).slice(0, 3).map((c) => `${whole(c.kind === 'blue' ? w.blue : crashName(c))} (${w.times(num(c.count))})`)) : w.crashedText, { bad: r.crashes.some((c) => c.kind === 'blue') }),
       card('me', 'menu', 'menu', on.length ? w.entries(num(on.length)) : w.entriesNone, w.entriesText),
@@ -273,7 +275,7 @@ export function windowsView(r, t, ui) {
       G('comfort', 'tune', { right: part(comfort.filter((s) => s.on), comfort), rows: comfort.map(sw), foot: <Again t={t} /> }),
       G('squeeze', 'shrink', { note: r.later ? w.later(num(r.later)) : undefined, pick: true, bytes: gain, right: gain ? null : ' ', rows: squeezeRows, act: { label: w.makeSmall, run: squeeze } }),
       G('space', 'layers', { pick: true, bytes: hiddenBytes, right: hiddenBytes ? null : ' ', rows: spaceRows, act: { label: w.free, run: free } }),
-      G('boots', 'power', { quiet: true, right: now ? secs(now.desktop + now.quiet, w) : ' ', top: b.list.length ? <Starts boots={b} /> : b.state === 'locked' ? <div class="holdbox"><Glyph name="shieldok" tone="windows" size={44} /><p class="grow">{w.startsLocked}</p><button class="btn white small nodrag" onClick={admin}>{t.adminGo}</button></div> : null, rows: slow.length ? [{ id: 'h:slow', head: true, name: w.brakes, glyph: 'hourglass' }, ...slow] : [], none: b.list.length ? w.noBrakes : b.state === 'locked' ? ' ' : w.startsEmpty }),
+      G('boots', 'power', { quiet: true, right: now ? secs(now.desktop + now.quiet, w) : ' ', note: lost ? w.clock(num(lost)) : undefined, top: b.list.length ? <Starts boots={b} /> : b.state === 'locked' ? <div class="holdbox"><Glyph name="shieldok" tone="windows" size={44} /><p class="grow">{w.startsLocked}</p><button class="btn white small nodrag" onClick={admin}>{t.adminGo}</button></div> : null, rows: slow.length ? [{ id: 'h:slow', head: true, name: w.brakes, glyph: 'hourglass' }, ...slow] : [], none: b.state === 'ok' ? w.noBrakes : b.state === 'locked' ? ' ' : w.startsEmpty }),
       G('crashes', 'crash', { tall: true, right: num(broke), rows: crashRows, none: w.crashedNone }),
       G('names', 'dns', { quiet: true, right: mine && good(mine) ? ms(mine) : ' ', note: n.vpn ? w.vpn : n.adapter ? w.measured(n.adapter) : w.err.net, rows: n.adapter ? [...(mine ? [mine] : []), ...rest].map(nameRow) : [], foot: n.changed && <button class="btn soft small nodrag" disabled={!!S.windows.waits} onClick={n.locked ? admin : () => useNames('back')}><Line name="restart" size={14} w={2.2} />{w.back}</button> }),
       G('menu', 'menu', { right: part(on, r.menu), rows: r.menu.map(menuRow), foot: <Again t={t} /> }),

@@ -219,9 +219,8 @@ func menuItems(ctx context.Context) []MenuItem {
 		for class, where := range menuOfPackage(manifest) {
 			for _, w := range where {
 				add(class, w, func() (MenuItem, bool) {
-					name, _, _ := strings.Cut(p, "_")
-					m := MenuItem{class: class, On: !blocked[class], Icon: packageLogo(root, manifest)}
-					m.Name = cmp.Or(spoken(regText(registry.CURRENT_USER, key, "DisplayName")), name)
+					m := MenuItem{class: class, On: !blocked[class], Icon: packageLogo(root, manifest), Maker: makerOfPackage(p, manifest, spoken)}
+					m.Name = cmp.Or(ofPackage(p, regText(registry.CURRENT_USER, key, "DisplayName"), spoken), friendly(p))
 					return m, true
 				})
 			}

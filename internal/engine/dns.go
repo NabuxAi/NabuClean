@@ -63,6 +63,43 @@ type adapter struct {
 	vpn, manual bool     // manual: this Windows can be told by a program
 }
 
+// card is what Windows tells about one connection that has a router and name servers.
+type card struct {
+	index, metric uint32
+	real          bool   // a part of the PC, not one that a program plays
+	what          string // what its driver calls it, in small letters
+}
+
+// switchCards are played by Windows itself and take the place of the real one: a switch of Hyper-V, a bridge or a team.
+var switchCards = []string{"hyper-v", "multiplexor", "mac bridge"}
+
+// pickCard finds the connection whose name servers this PC uses. way is the one that a question to the internet takes; when
+// that is a tunnel, the card below it is meant. Programs such as ZeroTier play cards too, and those never count.
+func pickCard(l []card, way uint32) (best int, tunnel bool) {
+	best = -1
+	worth := func(c card) int {
+		switch {
+		case c.real:
+			return 2
+		case slices.ContainsFunc(switchCards, func(s string) bool { return strings.Contains(c.what, s) }):
+			return 1
+		}
+		return 0
+	}
+	for i, c := range l {
+		if worth(c) == 0 {
+			continue
+		}
+		if c.index == way {
+			return i, false
+		}
+		if best < 0 || worth(c) > worth(l[best]) || worth(c) == worth(l[best]) && c.metric < l[best].metric {
+			best = i
+		}
+	}
+	return best, best >= 0 && way != 0
+}
+
 // askName asks one server for one site.
 func askName(c net.Conn, name string, limit time.Duration) (ms float64, found []netip.Addr, ok bool) {
 	n, err := dnsmessage.NewName(name)

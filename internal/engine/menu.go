@@ -3,6 +3,7 @@ package engine
 import (
 	"cmp"
 	"context"
+	"html"
 	"regexp"
 	"slices"
 	"strings"
@@ -43,7 +44,68 @@ var (
 	anyType     = regexp.MustCompile(`\bType="([^"]*)"`)
 	anyClass    = regexp.MustCompile(`\bClsid="\{?([0-9A-Fa-f-]{36})\}?"`)
 	smallLogo   = regexp.MustCompile(`\bSquare44x44Logo="([^"]+)"`)
+	madeBy      = regexp.MustCompile(`<PublisherDisplayName>\s*([^<]*?)\s*</PublisherDisplayName>`)
+	nextWord    = regexp.MustCompile(`([\p{Ll}\d])(\p{Lu})|(\p{Lu})(\p{Lu}\p{Ll})`)
 )
+
+const shortResource = "ms-resource:"
+
+// resourceNames puts a short name such as "ms-resource:AppName" into the full ones Windows understands. An app can keep
+// its words in one of two places. Nothing comes back for a name that is written out.
+func resourceNames(full, s string) []string {
+	if len(s) < len(shortResource) || !strings.EqualFold(s[:len(shortResource)], shortResource) {
+		return nil
+	}
+	name, _, _ := strings.Cut(full, "_")
+	key := s[len(shortResource):]
+	var l []string
+	switch {
+	case strings.HasPrefix(key, "///"):
+		l = []string{"//" + name + key[2:]}
+	case strings.HasPrefix(key, "//"):
+		l = []string{key}
+	case strings.HasPrefix(key, "/"):
+		l = []string{"//" + name + key}
+	default:
+		l = []string{"//" + name + "/resources/" + key, "//" + name + "/" + key}
+	}
+	for i := range l {
+		l[i] = "@{" + full + "?" + shortResource + l[i] + "}"
+	}
+	return l
+}
+
+// ofPackage gives the words of an app from the Store, which can stand in its resources. say asks Windows for those.
+func ofPackage(full, s string, say func(string) string) string {
+	l := resourceNames(full, s)
+	if l == nil {
+		return say(s)
+	}
+	for _, x := range l {
+		if t := strings.TrimSpace(say(x)); t != "" && resourceNames(full, t) == nil {
+			return t
+		}
+	}
+	return ""
+}
+
+// friendly makes a name out of the one a package has: "Microsoft.WindowsNotepad_11.2…" becomes "Windows Notepad".
+func friendly(full string) string {
+	name, _, _ := strings.Cut(full, "_")
+	l := strings.Split(name, ".")
+	name = l[len(l)-1]
+	if len(l) > 1 && slices.Contains([]string{"", "app", "desktop", "client"}, strings.ToLower(name)) {
+		name = l[len(l)-2]
+	}
+	return strings.TrimSpace(strings.ReplaceAll(nextWord.ReplaceAllString(name, "$1$3 $2$4"), "-", " "))
+}
+
+func makerOfPackage(full, manifest string, say func(string) string) string {
+	if m := madeBy.FindStringSubmatch(manifest); m != nil {
+		return ofPackage(full, html.UnescapeString(m[1]), say)
+	}
+	return ""
+}
 
 func menuWhere(kind string) string {
 	switch strings.ToLower(kind) {

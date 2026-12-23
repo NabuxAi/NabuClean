@@ -84,7 +84,8 @@ type Boot struct {
 type Brake struct {
 	Name  string `json:"name"`
 	Maker string `json:"maker,omitempty"`
-	Kind  string `json:"kind"` // app, driver, service or device
+	Kind  string `json:"kind"`           // app, driver, service or device
+	Part  bool   `json:"part,omitempty"` // of Windows itself
 	Path  string `json:"path,omitempty"`
 	Icon  string `json:"icon,omitempty"`
 	Count int    `json:"count"`
@@ -95,6 +96,7 @@ type Brake struct {
 type Boots struct {
 	State string  `json:"state"` // ok, locked without administrator rights, or none when nothing is written down
 	List  []Boot  `json:"list"`  // the oldest first
+	Cut   []int64 `json:"cut"`   // when a start was whose end Windows did not see
 	Slow  []Brake `json:"slow"`
 }
 
@@ -104,8 +106,11 @@ const (
 )
 
 func bootsFrom(entries []logEntry) Boots {
-	const shown = 12
-	b := Boots{State: "none", List: []Boot{}, Slow: []Brake{}}
+	const (
+		shown = 12
+		clock = 600e3 // Windows stops its clock after ten minutes, so longer times say nothing
+	)
+	b := Boots{State: "none", List: []Boot{}, Cut: []int64{}, Slow: []Brake{}}
 	for _, l := range entries {
 		if l.id != 100 {
 			continue
@@ -114,20 +119,34 @@ func bootsFrom(entries []logEntry) Boots {
 		if all <= 0 || main <= 0 || main > all || all > 3600e3 { // a PC that slept in between gives nonsense
 			continue
 		}
+		if main >= clock || all-main >= clock {
+			b.Cut = append(b.Cut, l.time.Unix())
+			continue
+		}
 		b.List = append(b.List, Boot{l.time.Unix(), main, all - main})
 	}
 	slices.SortFunc(b.List, func(x, y Boot) int { return cmp.Compare(x.Time, y.Time) })
 	if len(b.List) > shown {
 		b.List = b.List[len(b.List)-shown:]
 	}
-	if len(b.List) == 0 {
+	slices.Sort(b.Cut)
+	if len(b.Cut) > shown {
+		b.Cut = b.Cut[len(b.Cut)-shown:]
+	}
+	since := int64(0)
+	switch {
+	case len(b.List) > 0:
+		since = b.List[0].Time
+	case len(b.Cut) > 0:
+		since = b.Cut[0]
+	default:
 		return b
 	}
 	b.State = "ok"
 	by := map[string]*Brake{}
 	for _, l := range entries {
 		kind := map[int]string{101: "app", 102: "driver", 103: "service", 109: "device"}[l.id]
-		if kind == "" || l.time.Unix() < b.List[0].Time-3600 {
+		if kind == "" || l.time.Unix() < since-3600 {
 			continue
 		}
 		name, path := cmp.Or(l.data["FriendlyName"], l.data["Name"]), l.data["Path"]
@@ -141,7 +160,7 @@ func bootsFrom(entries []logEntry) Boots {
 		k := kind + strings.ToLower(cmp.Or(l.data["Name"], name))
 		x := by[k]
 		if x == nil {
-			x = &Brake{Name: name, Maker: l.data["CompanyName"], Kind: kind, Path: path}
+			x = &Brake{Name: name, Maker: l.data["CompanyName"], Kind: kind, Path: path, Part: kind == "app" && ofWindows(path)}
 			by[k] = x
 		}
 		x.Count++
@@ -167,7 +186,7 @@ func boots(ctx context.Context, r *reporter) Boots {
 		if !elevated() {
 			state = "locked"
 		}
-		return Boots{State: state, List: []Boot{}, Slow: []Brake{}}
+		return Boots{State: state, List: []Boot{}, Cut: []int64{}, Slow: []Brake{}}
 	}
 	b := bootsFrom(readEntries(l))
 	var files []string
@@ -228,17 +247,31 @@ func ofGraphics(file string) bool {
 	return slices.ContainsFunc(graphicsFiles, func(p string) bool { return strings.HasPrefix(file, p) })
 }
 
-func whyApp(code uint64, module string) string {
+// ofWindows tells of a program that Windows brings along. Nobody can install it again or keep it from starting.
+func ofWindows(path string) bool {
+	path, root := strings.TrimPrefix(strings.ToLower(path), `\??\`), strings.ToLower(env("SystemRoot"))
+	return root != "" && strings.HasPrefix(path, root+`\`) || strings.HasPrefix(path, `\systemroot\`) || strings.Contains(path, `\windows defender\`) || strings.Contains(path, `\windowsapps\microsoft`)
+}
+
+// whyApp finds the reason of a crash: file is the part it happened in, a program can have those of others inside.
+func whyApp(code uint64, path, file, filePath string) string {
 	switch code {
 	case 0xc0000006, 0xc000009c, 0xc0000185: // a file could not be read from the drive
 		return "disk"
-	case 0xc0000135, 0xc0000142, 0xc000007b, 0xc0000139: // a part of Windows or a runtime is missing or does not fit
+	case 0xc0000017, 0xc000012d, 0xc00001ad, 0xe0000008: // no memory was left; the last one is what browsers say
+		return "full"
+	case 0xc0000135, 0xc0000142, 0xc000007b, 0xc0000139, 0xc06d007e, 0xc06d007f: // a part of Windows or a runtime is missing or does not fit
 		return "missing"
 	}
-	if ofGraphics(module) {
+	switch {
+	case ofGraphics(file):
 		return "graphics"
+	case !ofWindows(path):
+		return "self"
+	case strings.Contains(filePath, `\`) && !ofWindows(filePath): // a menu entry or a preview that another program put into Windows
+		return "guest"
 	}
-	return "self"
+	return "system"
 }
 
 // crashesFrom reads the entries of the application log and of the system log.
@@ -261,7 +294,7 @@ func crashesFrom(app, system []logEntry) []Crash {
 		case 1000:
 			code, _ := strconv.ParseUint(strings.TrimPrefix(strings.ToLower(l.at(6)), "0x"), 16, 64)
 			if l.at(0) != "" {
-				add(Crash{Kind: "app", Name: l.at(0), Path: l.at(10), Code: "0x" + strconv.FormatUint(code, 16), Why: whyApp(code, l.at(3)), File: l.at(3)}, l.time)
+				add(Crash{Kind: "app", Name: l.at(0), Path: l.at(10), Code: "0x" + strconv.FormatUint(code, 16), Why: whyApp(code, l.at(10), l.at(3), l.at(11)), File: l.at(3)}, l.time)
 			}
 		case 1002:
 			if l.at(0) != "" {
@@ -307,10 +340,7 @@ func crashesFrom(app, system []logEntry) []Crash {
 	for _, c := range by {
 		out = append(out, *c)
 	}
-	rank := map[string]int{"blue": 0, "power": 1, "app": 2, "hang": 3}
-	slices.SortFunc(out, func(a, b Crash) int {
-		return cmp.Or(cmp.Compare(rank[a.Kind], rank[b.Kind]), cmp.Compare(b.Count, a.Count), cmp.Compare(b.Last, a.Last), cmp.Compare(a.ID, b.ID))
-	})
+	slices.SortFunc(out, byCrash)
 	return out
 }
 
@@ -332,5 +362,32 @@ func crashes(ctx context.Context, r *reporter) []Crash {
 			l[i].Name, l[i].Icon = cmp.Or(f.name, l[i].Name), f.icon
 		}
 	}
-	return l
+	return joinCrashes(l)
+}
+
+// joinCrashes makes one line of the same crash of a program that lies in two folders.
+func joinCrashes(l []Crash) []Crash {
+	out := []Crash{}
+	for _, c := range l {
+		i := slices.IndexFunc(out, func(x Crash) bool {
+			return x.Kind == c.Kind && x.Name == c.Name && x.Code == c.Code && x.File == c.File
+		})
+		if i < 0 {
+			out = append(out, c)
+			continue
+		}
+		c.Count += out[i].Count
+		if out[i].Last >= c.Last {
+			c.ID, c.Path, c.Icon, c.Last = out[i].ID, out[i].Path, cmp.Or(out[i].Icon, c.Icon), out[i].Last
+		}
+		out[i] = c
+	}
+	slices.SortStableFunc(out, byCrash)
+	return out
+}
+
+// byCrash puts Windows itself first, then what happens most.
+func byCrash(a, b Crash) int {
+	rank := map[string]int{"blue": 0, "power": 1, "app": 2, "hang": 3}
+	return cmp.Or(cmp.Compare(rank[a.Kind], rank[b.Kind]), cmp.Compare(b.Count, a.Count), cmp.Compare(b.Last, a.Last), cmp.Compare(a.ID, b.ID))
 }

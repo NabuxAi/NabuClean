@@ -38,8 +38,69 @@ func TestBoots(t *testing.T) {
 	if len(b.Slow) != 2 || b.Slow[0].Name != "Microsoft OneDrive" || b.Slow[0].Count != 2 || b.Slow[0].Extra != 5000 || b.Slow[1].Kind != "service" || b.Slow[1].Extra != 3000 {
 		t.Errorf("brakes %+v", b.Slow)
 	}
-	if b := bootsFrom(nil); b.State != "none" || b.List == nil {
+	if len(b.Cut) != 0 {
+		t.Errorf("cut %+v", b.Cut)
+	}
+	if b := bootsFrom(nil); b.State != "none" || b.List == nil || b.Cut == nil {
 		t.Errorf("without a log %+v", b)
+	}
+	// Windows stops its clock after ten minutes
+	long := []string{
+		logLine(p, 100, "2026-12-20T05:12:40Z", "BootTime=706468", "MainPathBootTime=607610"),
+		logLine(p, 100, "2026-12-19T05:12:40Z", "BootTime=631000", "MainPathBootTime=30000"),
+		logLine(p, 101, "2026-12-19T05:12:41Z", "Name=onedrive.exe", "FriendlyName=Microsoft OneDrive", "DegradationTime=8000"),
+	}
+	if b := bootsFrom(readEntries(append(long, l...))); len(b.List) != 2 || len(b.Cut) != 2 || b.Cut[1]-b.Cut[0] != 86400 || b.Slow[0].Count != 3 {
+		t.Errorf("starts without an end %+v", b)
+	}
+	if b := bootsFrom(readEntries(long)); b.State != "ok" || len(b.List) != 0 || len(b.Cut) != 2 || len(b.Slow) != 1 {
+		t.Errorf("only starts without an end %+v", b)
+	}
+}
+
+func TestWhyApp(t *testing.T) {
+	old := env
+	env = func(k string) string { return map[string]string{"SystemRoot": `C:\Windows`}[k] }
+	defer func() { env = old }()
+	const system, tools = `C:\Windows\System32\`, `C:\Program Files\`
+	for _, x := range []struct {
+		code                 uint64
+		path, file, filePath string
+		want                 string
+	}{
+		{0xc0000005, tools + `Editor\editor.exe`, "editor.dll", tools + `Editor\editor.dll`, "self"},
+		{0xc0000005, tools + `Editor\editor.exe`, "ntdll.dll", system + `ntdll.dll`, "self"},
+		{0xc0000005, `c:\windows\explorer.exe`, "combase.dll", system + `combase.dll`, "system"},
+		{0xc0000005, `C:\Windows\explorer.exe`, "oldzip.dll", tools + `Old Zip\oldzip.dll`, "guest"},
+		{0xc0000005, `C:\Windows\explorer.exe`, "unknown", "unknown", "system"},
+		{0xc0000005, `C:\Windows\explorer.exe`, "ui.dll", tools + `WindowsApps\Microsoft.WindowsAppRuntime_8wekyb\ui.dll`, "system"},
+		{0x80000003, `C:\ProgramData\Microsoft\Windows Defender\Platform\4.18\MsMpEng.exe`, "x.dll", "", "system"},
+		{0xc0000005, system + "dwm.exe", "nvwgf2umx.dll", system + `DriverStore\nvwgf2umx.dll`, "graphics"},
+		{0xc00001ad, system + "dwm.exe", "dwmcore.dll", system + "dwmcore.dll", "full"},
+		{0xe0000008, tools + `Browser\browser.exe`, "KERNELBASE.dll", system + "KERNELBASE.dll", "full"},
+		{0xc06d007e, tools + `Browser\browser.exe`, "KERNELBASE.dll", system + "KERNELBASE.dll", "missing"},
+	} {
+		if got := whyApp(x.code, x.path, x.file, x.filePath); got != x.want {
+			t.Errorf("%x in %s of %s: %s and not %s", x.code, x.file, x.path, got, x.want)
+		}
+	}
+	for path, want := range map[string]bool{`\SystemRoot\System32\smss.exe`: true, `\??\C:\WINDOWS\system32\csrss.exe`: true, `C:\Windows\explorer.exe`: true, `C:\WindowsTools\x.exe`: false, `C:\Users\Me\AppData\Local\Microsoft\OneDrive\OneDrive.exe`: false, "": false} {
+		if ofWindows(path) != want {
+			t.Error(path, !want)
+		}
+	}
+}
+
+func TestJoinCrashes(t *testing.T) {
+	l := joinCrashes([]Crash{
+		{ID: "a", Kind: "app", Name: "Editor", Code: "0x1", File: "x.dll", Count: 3, Last: 5},
+		{ID: "b", Kind: "app", Name: "Tool", Code: "0xc0000409", File: "tool.exe", Path: `C:\1\tool.exe`, Icon: "i", Count: 2, Last: 7},
+		{ID: "c", Kind: "app", Name: "Tool", Code: "0x2", File: "tool.exe", Count: 1, Last: 9},
+		{ID: "d", Kind: "app", Name: "Tool", Code: "0xc0000409", File: "tool.exe", Path: `C:\2\tool.exe`, Count: 2, Last: 8},
+		{ID: "e", Kind: "hang", Name: "Tool", Count: 1, Last: 1},
+	})
+	if len(l) != 4 || l[0].ID != "d" || l[0].Count != 4 || l[0].Last != 8 || l[0].Path != `C:\2\tool.exe` || l[1].ID != "a" || l[2].ID != "c" || l[3].ID != "e" {
+		t.Errorf("%+v", l)
 	}
 }
 

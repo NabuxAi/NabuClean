@@ -48,6 +48,33 @@ func nameServer(t *testing.T, wait time.Duration, closed bool) string {
 	return c.LocalAddr().String()
 }
 
+func TestPickCard(t *testing.T) {
+	zero := card{index: 9, metric: 15, what: "zerotier virtual port"}
+	lan, air := card{index: 4, metric: 25, real: true, what: "intel(r) ethernet connection"}, card{index: 7, metric: 35, real: true, what: "intel(r) wi-fi 6"}
+	host := card{index: 3, metric: 5, what: "hyper-v virtual ethernet adapter #2"}
+	for _, x := range []struct {
+		what   string
+		l      []card
+		way    uint32
+		best   int
+		tunnel bool
+	}{
+		{"nothing", nil, 4, -1, false},
+		{"a played card beside the real one", []card{zero, lan}, 4, 1, false},
+		{"only a played card", []card{zero}, 9, -1, false},
+		{"everything goes through the played card", []card{zero, air, lan}, 9, 2, true},
+		{"a tunnel that has no router", []card{lan, air}, 22, 0, true},
+		{"two real cards", []card{lan, air}, 7, 1, false},
+		{"the switch of Hyper-V stands for the real card", []card{zero, host}, 3, 1, false},
+		{"a switch and a real card", []card{host, lan}, 9, 1, true},
+		{"the way is not known", []card{air, lan}, 0, 1, false},
+	} {
+		if best, tunnel := pickCard(x.l, x.way); best != x.best || tunnel != x.tunnel {
+			t.Errorf("%s: %d %v", x.what, best, tunnel)
+		}
+	}
+}
+
 func TestNameServers(t *testing.T) {
 	if onWine() {
 		t.Skip("no such sockets in Wine")
