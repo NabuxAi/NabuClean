@@ -419,10 +419,44 @@ func gateway(t *testing.T, answer func(body string) (int, string)) (*httptest.Se
 		asked = append(asked, string(b))
 		code, content := answer(string(b))
 		w.WriteHeader(code)
-		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
+		message := map[string]any{"content": content}
+		if calls, ok := strings.CutPrefix(content, "CALLS "); ok { // the calls as they stand, without any words
+			message = map[string]any{"content": nil, "tool_calls": json.RawMessage(calls)}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": message}}})
 	}))
 	t.Cleanup(g.Close)
 	return g, &asked
+}
+
+// The folders come as the arguments of a function: as text, from some vendors as an object, from some models in several calls.
+func TestSortCalls(t *testing.T) {
+	const question = `{"lang":"en","files":[{"n":"a.pdf"},{"n":"b.pdf"},{"n":"c.exe"}]}`
+	call := func(arguments string) string {
+		return `{"type":"function","function":{"name":"x","arguments":` + arguments + `}}`
+	}
+	w := newWorld(t)
+	var content string
+	g, _ := gateway(t, func(string) (int, string) { return 200, content })
+	w.cfg.SortKey, w.cfg.SortURL, w.cfg.SortModel, w.cfg.SortDaily = "our key", g.URL+"/v1", "nabu-fast", 9
+	w.open()
+	for _, c := range []struct {
+		calls, want string
+		code        int
+	}{
+		{call(`"{\"folders\":[{\"name\":\"Bills\",\"files\":[0,1]}]}"`), `[{"name":"Bills","files":[0,1]}]`, 200},
+		{call(`{"folders":[{"name":"Bills","files":[0]}]}`), `[{"name":"Bills","files":[0]}]`, 200},
+		{call(`"{\"folders\":[{\"name\":\"Bills\",\"files\":[0,1]}]}"`) + "," + call(`"nothing"`) + "," + call(`"{\"folders\":[{\"name\":\"Installers\",\"files\":[2,1]}]}"`), `[{"name":"Bills","files":[0,1]},{"name":"Installers","files":[2]}]`, 200},
+		{call(`"{\"folders\":[{\"name\":\"Bills\",\"files\":[0]},{\"name\":\"Inst"`), `[{"name":"Bills","files":[0]}]`, 200},
+		{call(`""`), "", 502},
+		{call(`null`), "", 502},
+	} {
+		content = "CALLS [" + c.calls + "]"
+		r := w.ask("POST", "/api/sort", strings.NewReader(question))
+		if r.Code != c.code || c.code == 200 && strings.TrimSpace(r.Body.String()) != `{"folders":`+c.want+`}` {
+			t.Errorf("%s: %d %s", c.calls, r.Code, r.Body)
+		}
+	}
 }
 
 // A model that thinks before it answers can use up the length of its answer. What was complete by then still counts.
@@ -434,7 +468,7 @@ func TestReadFoldersCutOff(t *testing.T) {
 		{`{"folders":[{"name":"Bills","files":[0,1`, ""},
 		{`{"folders":[{"name":{"x":1},"files":[0]},{`, ""},
 	} {
-		l, err := readFolders(c.answer, 3)
+		l, err := readFolders([]string{c.answer}, 3)
 		if c.want == "" {
 			if err == nil {
 				t.Errorf("%s: %v", c.answer, l)
@@ -464,11 +498,18 @@ func TestSort(t *testing.T) {
 	var sent struct {
 		Model    string
 		Messages []struct{ Role, Content string }
+		Effort   string `json:"reasoning_effort"`
+		Tools    []struct{ Function struct{ Name string } }
+		Choice   struct{ Function struct{ Name string } } `json:"tool_choice"`
 	}
 	if err := json.Unmarshal([]byte((*asked)[0]), &sent); err != nil {
 		t.Fatal(err)
 	}
 	if m := sent.Messages; sent.Model != "nabu-fast" || len(m) != 2 || m[0].Role != "system" || !strings.Contains(m[0].Content, "Persian") || strings.Contains(m[0].Content, "invoice") || !strings.Contains(m[1].Content, `{"i":0,"n":"invoice <march>.pdf","s":2,"d":"2026-03"}`) || strings.Contains(m[1].Content, "our key") {
+		t.Errorf("%+v", sent)
+	}
+	// without a function our gateway takes a model that is too slow for a list of files
+	if len(sent.Tools) != 1 || sent.Tools[0].Function.Name == "" || sent.Choice.Function.Name != sent.Tools[0].Function.Name || sent.Effort != "none" {
 		t.Errorf("%+v", sent)
 	}
 	for _, bad := range []string{``, `{}`, `{"files":[]}`, `{"files":[{"n":""}]}`, `{"files":[` + strings.Repeat(`{"n":"a"},`, 200) + `{"n":"a"}]}`, `{"files":[{"n":"` + strings.Repeat("x", 130<<10) + `"}]}`} {
