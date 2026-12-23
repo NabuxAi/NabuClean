@@ -122,6 +122,7 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 	var a struct {
 		Job, Kind, Module, Path, ID, URI string
 		Enabled                          bool
+		IDs                              []string
 		Args                             json.RawMessage
 	}
 	if method != "SaveSettings" {
@@ -175,6 +176,8 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		return struct{}{}, openSettings(a.URI)
 	case "Startup":
 		return e.setStartup(a.ID, a.Enabled)
+	case "Switch":
+		return e.setSwitches(a.IDs, a.Enabled)
 	case "Quit":
 		return struct{}{}, e.quit(a.ID)
 	case "Uninstall":

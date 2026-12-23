@@ -192,4 +192,48 @@ func syncRoots() []CloudAccount                     { return nil }
 func setOnlineOnly(string) error                    { return errElsewhere }
 func isOnlineOnly(string) bool                      { return false }
 
+func windowsBuild() int { return 26300 }
+func tellWindows()      {}
+func copilotGone() bool { return !regHas(true, "copilot") }
+func turnCopilot(on bool) error {
+	if !on {
+		return errElsewhere
+	}
+	return regDrop(true, "copilot")
+}
+
+// a registry for the tests: places are written as in Windows, small letters only
+var testReg = struct {
+	sync.Mutex
+	m map[string]any
+}{m: map[string]any{}}
+
+func regPlace(user bool, path, name string) string {
+	return strings.ToLower(map[bool]string{true: "user", false: "pc"}[user] + `\` + path + `|` + name)
+}
+func regRead(user bool, path, name string) (any, bool) {
+	testReg.Lock()
+	defer testReg.Unlock()
+	v, ok := testReg.m[regPlace(user, path, name)]
+	return v, ok
+}
+func regWrite(user bool, path, name string, v any) error {
+	testReg.Lock()
+	defer testReg.Unlock()
+	if _, ok := testReg.m[regPlace(user, path, "locked")]; ok {
+		return nil // Windows sometimes says yes and does nothing
+	}
+	testReg.m[regPlace(user, path, name)] = v
+	return nil
+}
+func regDelete(user bool, path, name string) error {
+	testReg.Lock()
+	defer testReg.Unlock()
+	delete(testReg.m, regPlace(user, path, name))
+	return nil
+}
+func regHas(user bool, path string) bool   { _, ok := regRead(user, path, ""); return ok }
+func regMake(user bool, path string) error { return regWrite(user, path, "", "") }
+func regDrop(user bool, path string) error { return regDelete(user, path, "") }
+
 var _ = exec.Command

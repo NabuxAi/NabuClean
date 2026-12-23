@@ -270,7 +270,7 @@ func reveal(p string) error {
 }
 
 func openSettings(uri string) error {
-	if !strings.HasPrefix(uri, "ms-settings:") && !strings.HasPrefix(uri, "windowsdefender:") {
+	if !strings.HasPrefix(uri, "ms-settings:") && !strings.HasPrefix(uri, "windowsdefender:") && !strings.HasPrefix(uri, "ms-windows-store://pdp/") {
 		return errors.New("not a settings page")
 	}
 	return windows.ShellExecute(0, u16("open"), u16(uri), nil, nil, windows.SW_SHOWNORMAL)
