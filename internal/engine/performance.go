@@ -115,7 +115,7 @@ func (e *Engine) runPerformance(ctx context.Context, r *reporter, a jobArgs) (an
 			done = append(done, id)
 			r.count.Add(1)
 		} else {
-			e.note("task " + id + ": " + err.Error())
+			e.Note("task " + id + ": " + err.Error())
 		}
 		r.end(id, err)
 		r.at(float64(i+1) / float64(len(a.Items)))

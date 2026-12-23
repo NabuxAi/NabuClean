@@ -60,7 +60,7 @@ func (e *Engine) scanLens(ctx context.Context, r *reporter, a jobArgs) (any, err
 	t, err := fastTree(ctx, r, root) // reads the table of contents of the drive at once, when Windows lets us
 	if err != nil {
 		if !errors.Is(err, errSlowWay) {
-			e.note("fast map of " + root + ": " + err.Error())
+			e.Note("fast map of " + root + ": " + err.Error())
 		}
 		t = walkTree(ctx, r, root, used)
 	}

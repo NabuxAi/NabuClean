@@ -1,13 +1,13 @@
 // What happens after a click. The flows live outside the views, so a scan goes on while you look at another page.
 import { useEffect, useState } from 'preact/hooks';
-import { call, job, wait } from './api.js';
+import { call, hear, job, wait } from './api.js';
 import { SMART } from './modules.js';
 import { T } from './i18n.js';
 import { itemName, itemGlyph } from './names.js';
 import { phase as sound, play } from './sound.js';
 
 const blank = () => ({ phase: 'intro', pct: 0, path: '', result: null, run: null });
-export const S = { info: null, settings: {}, activity: null, error: null };
+export const S = { info: null, settings: {}, activity: null, error: null, news: null };
 for (const id of ['smart', 'cleanup', 'protection', 'performance', 'apps', 'clutter', 'lens', 'cloud']) S[id] = blank();
 Object.assign(S.smart, { active: -1, found: {}, checked: {}, jobs: {}, runInfo: {} });
 
@@ -29,6 +29,7 @@ export function useStore() {
   useEffect(() => { const g = () => f((n) => n + 1); subs.add(g); return () => subs.delete(g); }, []);
   return S;
 }
+hear('news', (n) => { S.news = n; bump(); });
 export const fail = (e) => { S.error = String((e && e.message) || e); bump(); };
 
 const token = {};

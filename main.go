@@ -7,10 +7,12 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"flag"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/wailsapp/wails/v2"
@@ -31,6 +33,7 @@ type App struct {
 	ctx    context.Context
 	engine *engine.Engine
 	dir    string
+	exe    string // where this program lies
 	ready  chan struct{}
 }
 
@@ -53,11 +56,23 @@ func (a *App) call(method string, args json.RawMessage) (any, error) {
 		runtime.WindowToggleMaximise(a.ctx)
 		return none, nil
 	case "Elevate":
-		if err := restartAsAdmin(); err != nil {
+		if err := a.again(true); err != nil {
 			return nil, err
 		}
-		a.engine.StopAll()
-		runtime.Quit(a.ctx)
+		a.quit()
+		return none, nil
+	case "Install": // the new version that waits, now and not only when the window is closed
+		_, err := engine.PutInPlace(a.dir, a.exe)
+		switch {
+		case err == nil:
+			err = a.again(false)
+		case !engine.Elevated() && errors.Is(err, fs.ErrPermission):
+			err = a.again(true, "-update", a.dir)
+		}
+		if err != nil {
+			return nil, err
+		}
+		a.quit()
 		return none, nil
 	case "PickFolder":
 		var q struct{ Title string }
@@ -68,9 +83,20 @@ func (a *App) call(method string, args json.RawMessage) (any, error) {
 	return a.engine.Call(method, args)
 }
 
+// again starts the program once more. The new one waits until this one has ended.
+func (a *App) again(admin bool, more ...string) error {
+	return start(a.exe, admin, append([]string{"-wait", strconv.Itoa(os.Getpid())}, more...)...)
+}
+
+func (a *App) quit() {
+	a.engine.StopAll()
+	runtime.Quit(a.ctx)
+}
+
 func main() {
 	solid := flag.Bool("opaque", false, "a plain window without see-through edges")
 	wait := flag.Int("wait", 0, "start after this process has ended")
+	update := flag.String("update", "", "put the new version from this data folder in place and start it")
 	check := flag.String("selftest", "", "look at everything, change nothing, write the numbers to this file and end")
 	flag.Parse()
 
@@ -78,9 +104,22 @@ func main() {
 	if err != nil {
 		home = os.TempDir()
 	}
-	a := &App{dir: filepath.Join(home, "NabuClean"), ready: make(chan struct{})}
+	exe, err := os.Executable()
+	if err != nil {
+		fail(err)
+	}
+	a := &App{dir: filepath.Join(home, "NabuClean"), exe: exe, ready: make(chan struct{})}
 	if *wait > 0 {
 		waitFor(uint32(*wait), 15*time.Second)
+	}
+	if *update != "" { // with administrator rights, because the program lies in a protected folder
+		if _, err := engine.PutInPlace(*update, exe); err != nil {
+			fail(err)
+		}
+		if err := start(exe, false); err != nil {
+			fail(err)
+		}
+		return
 	}
 	if *check != "" {
 		if err := selfTest(*check, a.dir); err != nil {
@@ -120,8 +159,16 @@ func main() {
 			if !*solid {
 				clearEdges()
 			}
+			a.engine.Online(ctx)
+			go engine.SweepOld(a.dir, exe)
 		},
-		OnShutdown: func(context.Context) { a.engine.StopAll() },
+		OnShutdown: func(context.Context) {
+			a.engine.StopAll()
+			// a new version that has arrived takes the place of this one now, so the next start is not held up
+			if _, err := engine.PutInPlace(a.dir, exe); err != nil && !errors.Is(err, engine.ErrNothing) {
+				a.engine.Note("update: " + err.Error())
+			}
+		},
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: "nabuclean-6d1f5a3e",
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {

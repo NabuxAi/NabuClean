@@ -37,6 +37,9 @@ export async function call(method, args = {}) {
   return text ? JSON.parse(text) : null;
 }
 
+// Things the engine says by itself, without a job behind them.
+export const hear = (type, f) => { listeners.add((e) => { if (e.type === type) f(e.result); }); };
+
 let n = 0;
 // Starts a long job. progress(e) gets every step; the promise resolves with the result, or null when stopped.
 export function job(kind, module, args, progress) {

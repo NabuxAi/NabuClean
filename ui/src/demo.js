@@ -14,7 +14,7 @@ const cleanup = {
 const protection = {
   warnings: 2, lastQuick: now - 3 * day, threats: [],
   checks: [{ id: 'antivirus', state: 'ok' }, { id: 'signatures', state: 'ok', value: now - day }, { id: 'threats', state: 'ok' }, { id: 'firewall', state: 'ok' }, { id: 'uac', state: 'ok' }, { id: 'smartscreen', state: 'ok' }, { id: 'updates', state: 'ok', value: now - 5 * day }, { id: 'reboot', state: 'warn' }],
-  disks: [{ name: 'Samsung SSD 970', kind: 'SSD', size: 1000 * GB, letters: ['C:'], state: 'ok', errors: 0 }, { name: 'WDC WD10PURX', kind: 'HDD', size: 1000 * GB, letters: ['G:', 'H:'], state: 'bad', errors: 214 }, { name: 'ST8000NE001', kind: 'HDD', size: 8000 * GB, letters: ['D:', 'E:', 'F:'], state: 'ok', errors: 0 }],
+  disks: [{ name: 'Samsung SSD 970', kind: 'SSD', size: 1000 * GB, letters: ['C:'], state: 'ok', errors: 0 }, { name: 'WDC WD10EZEX', kind: 'HDD', size: 1000 * GB, letters: ['G:', 'H:'], state: 'bad', errors: 214 }, { name: 'Seagate ST4000DM004', kind: 'HDD', size: 4000 * GB, letters: ['D:', 'E:', 'F:'], state: 'ok', errors: 0 }],
   recent: { count: 21, bytes: 48e3 },
 };
 const performance_ = {
@@ -33,24 +33,27 @@ const path = (s) => `C:\\Users\\Me\\${s}`;
 const clutter = {
   bytes: 27.4 * GB, dupCount: 895, roots: [path('Desktop'), path('Documents'), path('Downloads'), path('Pictures'), path('Videos')],
   dups: Array.from({ length: 24 }, (_, i) => ({ id: `d${i}`, size: (900 - i * 34) * MB, files: [{ path: path(`Pictures\\Trip\\IMG_96${10 + i}.JPG`), mtime: now - 400 * day }, { path: path(`Downloads\\IMG_96${10 + i} copy.JPG`), mtime: now - 30 * day }] })),
-  large: ['Videos\\Wedding final 4K.mov', 'Downloads\\ubuntu-24.04.iso', 'Documents\\Backup 2023.zip', 'Desktop\\render_v12.mp4', 'Videos\\Screen 2024-02.mkv'].map((n, i) => ({ path: path(n), bytes: (18 - i * 3.3) * GB, mtime: now - (900 - i * 90) * day })),
+  large: ['Videos\\Wedding 4K.mp4', 'Downloads\\ubuntu-24.04.iso', 'Documents\\Backup 2023.zip', 'Desktop\\Game capture.mp4', 'Videos\\Screen 2024-02.mkv'].map((n, i) => ({ path: path(n), bytes: (18 - i * 3.3) * GB, mtime: now - (900 - i * 90) * day })),
   downloads: ['ChromeSetup.exe', 'invoice-archive.zip', 'node-v22.msi', 'fonts.zip', 'Figma.exe'].map((n, i) => ({ path: path(`Downloads\\${n}`), bytes: (420 - i * 71) * MB, mtime: now - (300 - i * 20) * day })),
 };
-const cloudFiles = (root, n) => Array.from({ length: n }, (_, i) => ({ path: `${root}\\${['Videos\\Trip to Salalah.mp4', 'Work\\Brand Book.pdf', 'Photos\\IMG_4471.HEIC', 'Archive\\site-2024.zip', 'Slides\\Pitch.pptx'][i % 5].replace('.', i > 4 ? ` ${i}.` : '.')}`, bytes: (4.1 * GB) / (i + 1.4), mtime: now - (i * 9 + 40) * day }));
+const cloudFiles = (root, n) => Array.from({ length: n }, (_, i) => ({ path: `${root}\\${['Videos\\Summer trip.mp4', 'Work\\Brand Book.pdf', 'Photos\\IMG_4471.HEIC', 'Archive\\site-2024.zip', 'Slides\\Pitch.pptx'][i % 5].replace('.', i > 4 ? ` ${i}.` : '.')}`, bytes: (4.1 * GB) / (i + 1.4), mtime: now - (i * 9 + 40) * day }));
 const cloud = { bytes: 21.7 * GB, accounts: [{ id: 'onedrive', name: 'OneDrive', path: path('OneDrive'), local: 18.4 * GB, count: 4210, files: cloudFiles('C:\\Users\\Me\\OneDrive', 26) }, { id: 'gdrive', name: 'Google Drive', path: 'G:\\My Drive', local: 3.3 * GB, count: 214, files: cloudFiles('G:\\My Drive', 9) }] };
 const lensTree = {
-  'C:\\': [['Users', 212, 1], ['Program Files', 88, 1], ['Windows', 41, 1], ['ProgramData', 19, 1], ['Games', 64, 1], ['pagefile.sys', 12, 0], ['AIHub', 33, 1], ['Recovery', 2, 1]],
+  'C:\\': [['Users', 212, 1], ['Program Files', 88, 1], ['Windows', 41, 1], ['ProgramData', 19, 1], ['Games', 64, 1], ['pagefile.sys', 12, 0], ['Projects', 33, 1], ['Recovery', 2, 1]],
   'C:\\Users': [['Me', 209, 1], ['Public', 3, 1]],
-  'C:\\Users\\Me': [['FinalCut Assets.zip', 47.6, 0], ['Templates.zip', 11.1, 0], ['Photography Portfolio', 10.9, 1], ['textures 4K set', 9.4, 1], ['Photoshoot 05.07', 4.8, 1], ['workinprogress02.mov', 4.6, 0], ['workinprogress01.mov', 4.4, 0], ['sound 01.wav', 2.3, 0], ['Downloads', 31, 1], ['AppData', 74, 1]],
+  'C:\\Users\\Me': [['Old phone backup.zip', 47.6, 0], ['Installers.zip', 11.1, 0], ['Photos 2019', 10.9, 1], ['Game recordings', 9.4, 1], ['Birthday', 4.8, 1], ['Trip part 2.mp4', 4.6, 0], ['Trip part 1.mp4', 4.4, 0], ['Voice notes.zip', 2.3, 0], ['Downloads', 31, 1], ['AppData', 74, 1]],
 };
 const icon = null;
 export const demo = {
   emit: () => {},
   jobs: {},
   async call(m, a) {
-    if (m === 'Info') return { os: 'Windows 11', build: 26100, elevated: false, transparent: true, version: '1.0.0', drives: [{ id: 'C:\\', letter: 'C:', label: 'Windows', total: 999 * GB, free: 77 * GB, kind: 'SSD' }, { id: 'D:\\', letter: 'D:', label: 'Work', total: 2600 * GB, free: 647 * GB, kind: 'HDD' }, { id: 'E:\\', letter: 'E:', label: 'Media', total: 2700 * GB, free: 181 * GB, kind: 'HDD' }] };
+    if (m === 'Info') return { os: 'Windows 11', build: 26100, elevated: false, transparent: true, version: '1.0.1', drives: [{ id: 'C:\\', letter: 'C:', label: 'Windows', total: 999 * GB, free: 77 * GB, kind: 'SSD' }, { id: 'D:\\', letter: 'D:', label: 'Work', total: 2600 * GB, free: 647 * GB, kind: 'HDD' }, { id: 'E:\\', letter: 'E:', label: 'Media', total: 2700 * GB, free: 181 * GB, kind: 'HDD' }] };
     if (m === 'Settings') return JSON.parse(localStorage.getItem('nc-demo') || '{}');
     if (m === 'SaveSettings') { localStorage.setItem('nc-demo', JSON.stringify(a)); return a; }
+    if (m === 'News') return { state: new URLSearchParams(location.search).get('news') || '', version: '1.1.0', notes: { en: 'Faster.', fa: 'سریع‌تر.' }, pct: 0.42 };
+    if (m === 'Facts') return { version: '1.0.1', windows: 'Windows 11 Pro', build: '26300.1200', cpu: 'Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz', cores: 8, threads: 16, memory: 32, graphics: ['NVIDIA GeForce RTX 3070', 'Intel(R) UHD Graphics 630'], drives: [{ kind: 'nvme', size: 1000 }, { kind: 'hdd', size: 8001 }], screen: '1920x1080', scale: 100, laptop: false, lang: 'fa', region: 'IR' };
+    if (m === 'LookForUpdate') { demo.emit({ type: 'news', result: { state: 'asking' } }); setTimeout(() => demo.emit({ type: 'news', result: { state: 'current' } }), 900); return {}; }
     if (m === 'Activity') return { total: 214.6 * GB, month: 62.3 * GB, entries: [['cleanup', 14.9, 0], ['clutter', 6.1, 2], ['performance', 0, 2], ['lens', 47.6, 9], ['cleanup', 9.4, 16], ['cloud', 11.2, 23]].map(([mod, g, d], i) => ({ id: i, module: mod, bytes: g * GB, count: 1200 - i * 77, time: now - d * day - i * 3000 })) };
     if (m === 'List') return { files: Array.from({ length: 40 }, (_, i) => ({ path: path(`AppData\\Local\\Temp\\cache_${i}.tmp`), bytes: (90 - i * 2) * MB })) };
     if (m === 'LensOpen') {
@@ -63,7 +66,7 @@ export const demo = {
     return {};
   },
   async run({ job, kind, module, args }) {
-    const files = ['com.adobe.PremierePro.cache', 'IMG_9613 copy 10.JPG', 'chrome_shutdown_ms.txt', 'NVIDIA Corporation\\DXCache\\a91f.bin', 'thumbcache_1280.db', 'node_modules.cache', 'WER7F21.tmp.dmp', 'f_00a91c', 'Rectangle.log'];
+    const files = ['Adobe\\Common\\Media Cache\\a1.pek', 'CrashDumps\\game.exe.4120.dmp', 'chrome_shutdown_ms.txt', 'NVIDIA Corporation\\DXCache\\a91f.bin', 'thumbcache_1280.db', 'node_modules.cache', 'WER7F21.tmp.dmp', 'f_00a91c', 'setup-2026-11-04.log'];
     const speed = Number(new URLSearchParams(location.search).get('speed') || 1);
     const steps = Math.round((kind === 'run' ? 34 : 26) / speed);
     const ids = (args && args.items) || [];

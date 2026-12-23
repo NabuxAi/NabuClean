@@ -102,6 +102,12 @@ func (e *Engine) info() Info {
 	return Info{OS: "Test", Build: 1, Elevated: elevated(), Transparent: !e.Solid, Version: Version, Lang: "en", Drives: drives()}
 }
 
+func region() string { return os.Getenv("NC_REGION") }
+func hide(string)    {}
+func (e *Engine) facts() Facts {
+	return Facts{Version: Version, Windows: "Test", Build: "1.1", CPU: "Test CPU", Cores: 4, Threads: 8, Memory: 16, Graphics: []string{"Test GPU"}, Drives: []FactDrive{{"nvme", 512}}, Screen: "1920x1080", Scale: 100, Lang: "en", Region: region()}
+}
+
 type memory struct {
 	Total int64 `json:"total"`
 	Used  int64 `json:"used"`

@@ -13,6 +13,9 @@ type Settings struct {
 	Mute    bool     `json:"mute,omitempty"`
 	Roots   []string `json:"roots,omitempty"`   // extra folders for Extra Files
 	Exclude []string `json:"exclude,omitempty"` // folders that are never touched
+
+	Stats    *bool `json:"stats,omitempty"`    // may tell what kind of PC this is; nil: not asked yet
+	NoUpdate bool  `json:"noUpdate,omitempty"` // new versions only when asked for
 }
 
 func (s *Settings) tidy() {

@@ -57,7 +57,7 @@ func (e *Engine) scanApps(ctx context.Context, r *reporter, a jobArgs) (any, err
 		defer cancel()
 		l, err := findUpdates(c)
 		if err != nil && ctx.Err() == nil {
-			e.note("updates: " + err.Error())
+			e.Note("updates: " + err.Error())
 		}
 		updated <- l
 	}()
@@ -141,7 +141,7 @@ func (e *Engine) runApps(ctx context.Context, r *reporter, a jobArgs) (any, erro
 			done = append(done, id)
 			r.count.Add(1)
 		} else {
-			e.note("update " + id + ": " + err.Error())
+			e.Note("update " + id + ": " + err.Error())
 		}
 		r.end(id, err)
 		r.at(float64(i+1) / float64(len(a.Items)))

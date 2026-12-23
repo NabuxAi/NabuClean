@@ -6,6 +6,7 @@ import { SmartTiles } from './smart.jsx';
 import { Activity, Done, Intro, Results, Scanning, Tools, describe } from './pages.jsx';
 import { Confirm, Manager, Toggle } from './manager.jsx';
 import { LensMap, LensPick } from './lens.jsx';
+import { Consent, FactList, NewsPill, NewsRow, answer } from './online.jsx';
 import { Glass, followLight } from './glass.jsx';
 import { Line } from './icons.jsx';
 import { S, act, fail, halt, loadActivity, over, refreshInfo, scan, set, smartRun, smartScan, smartStop, useStore, bump } from './flows.js';
@@ -45,6 +46,8 @@ function App() {
   const [mgr, setMgr] = useState(null);
   const [q, setQ] = useState(null);
   const [gear, setGear] = useState(false);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { if (S.settings.stats === undefined && (inApp() || params.has('consent'))) { const w = setTimeout(() => setAsking(true), 1400); return () => clearTimeout(w); } return undefined; }, []);
   const opaque = !!(S.info && S.info.transparent === false) || !!S.settings.opaque;
   const view = useView(opaque);
   const st = ORDER.includes(route) ? S[route] : null;
@@ -124,6 +127,7 @@ function App() {
           <Sidebar route={route} go={go} slim={slim} badges={badges} />
           <Lights />
           <div class={`title ${slim ? 'in' : ''}`} key={title}>{title}</div>
+          <NewsPill />
           <button class="gear nodrag" aria-label={t.settings} onClick={() => setGear(!gear)}><Line name="gear" size={17} w={1.7} /></button>
           {isMod && !mgr && (phase === 'results' || phase === 'done') && <button class="startover nodrag" onClick={() => over(route)}><Line name={route === 'smart' ? 'restart' : t.dir === 'rtl' ? 'next' : 'back'} size={15} w={2.4} />{t.startOver}</button>}
 
@@ -145,6 +149,7 @@ function App() {
             {mgr && info && <Manager key={`${mgr.id}${mgr.group}`} id={mgr.id} title={t[mgr.id].manager} groups={info.groups} start={mgr.group} act={info.act} close={() => setMgr(null)} />}
           </main>
           {gear && <Settings t={t} close={() => setGear(false)} />}
+          {asking && S.settings.stats === undefined && <Consent />}
           {q && <Confirm q={q} done={(ok) => { const f = q.run; setQ(null); if (ok) f(); }} />}
           {S.error && <div class="toast" onClick={() => { S.error = null; bump(); }}><Line name="warn" size={17} /><span><b>{t.errTitle}</b><small dir="auto">{S.error}</small></span><Line name="close" size={13} /></div>}
         </div>
@@ -163,6 +168,7 @@ const firstDrive = () => { const d = (S.info && S.info.drives) || []; return d.l
 function Settings({ t, close }) {
   const s = S.settings;
   const [legal, setLegal] = useState(null);
+  const [facts, setFacts] = useState(false);
   const save = async (patch) => { Object.assign(S.settings, patch); bump(); try { S.settings = (await call('SaveSettings', S.settings)) || S.settings; bump(); } catch (e) { fail(e); } };
   const pick = async (key) => { try { const p = await call('PickFolder', { title: t.addFolder }); if (p && p.path) save({ [key]: [...new Set([...(s[key] || []), p.path])] }); } catch (e) { fail(e); } };
   const Folders = ({ k, label, add }) => (
@@ -174,13 +180,19 @@ function Settings({ t, close }) {
   return (
     <div class="veil clear" onClick={close}>
       <Glass class="settings" radius={22} bezel={16} thick={20} blur={10} onClick={(e) => e.stopPropagation()}>
+        <div class="set-scroll">
         <h3>{t.settings}</h3>
         <div class="set-row"><span>{t.language}</span><div class="seg">{[['en', 'English'], ['fa', 'فارسی']].map(([k, l]) => <button key={k} class={lang() === k ? 'on' : ''} onClick={() => { setLang(k); save({ lang: k }); }}>{l}</button>)}</div></div>
         <div class="set-row"><span>{t.sounds}</span><Toggle on={!s.mute} label={t.sounds} onClick={() => { const on = !!s.mute; mute(!on); if (on) play('on'); save({ mute: !on }); }} /></div>
         <div class="set-row"><span>{t.opaque}</span><Toggle on={!!s.opaque} label={t.opaque} onClick={() => save({ opaque: !s.opaque })} /></div>
+        <div class="set-row"><span>{t.online.auto}</span><Toggle on={!s.noUpdate} label={t.online.auto} onClick={() => save({ noUpdate: !s.noUpdate })} /></div>
+        <div class="set-row"><span>{t.online.tell} <button class="link nodrag" onClick={() => setFacts(!facts)}>{t.online.what}</button></span><Toggle on={!!s.stats} label={t.online.tell} onClick={() => answer(!s.stats)} /></div>
+        {facts && <FactList />}
         <Folders k="roots" label={t.roots} add={t.addRoot} />
         <Folders k="exclude" label={t.exclude} add={t.addFolder} />
-        <p class="set-about"><b>NabuClean {S.info ? S.info.version : ''}</b> {t.aboutText} <button class="link nodrag" onClick={() => fetch('licenses.txt').then((r) => r.text()).then(setLegal).catch(fail)}>{t.licences}</button></p>
+        <NewsRow />
+        <p class="set-about">{t.aboutText} <button class="link nodrag" onClick={() => fetch('licenses.txt').then((r) => r.text()).then(setLegal).catch(fail)}>{t.licences}</button></p>
+        </div>
         {legal && <div class="legal nodrag" dir="ltr"><button class="mini nodrag" aria-label={t.done} onClick={() => setLegal(null)}><Line name="close" size={13} /></button><pre>{legal}</pre></div>}
       </Glass>
     </div>
@@ -190,6 +202,7 @@ function Settings({ t, close }) {
 async function boot() {
   try { S.settings = (await call('Settings')) || {}; } catch (e) { S.settings = {}; }
   try { S.info = await call('Info'); } catch (e) { S.error = String(e.message || e); }
+  try { S.news = await call('News'); } catch { /* only the sign of a new version */ }
   mute(S.settings.mute);
   setLang(params.get('lang') || S.settings.lang || (S.info && S.info.lang) || 'en');
   if (isDemo && params.has('opaque')) S.info.transparent = false;

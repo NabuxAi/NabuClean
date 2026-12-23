@@ -21,7 +21,10 @@ A free cleaner for Windows 10 and 11: one window, one round button, one file wit
 - Links are never followed, and nothing in Windows, Program Files or a folder with a project under git is touched.
 - Temporary files younger than 3 days stay, and so does everything a running program uses. What may be your own work is
   listed by itself and never ticked beforehand.
-- It shows only numbers it measured. It sends nothing anywhere.
+- It shows only numbers it measured.
+- Your files and their names stay on your computer. Once a day it asks our server whether there is a newer version; that
+  can be switched off. What kind of PC it runs on is told only if you say yes at the first start, and the window shows
+  exactly what that is before you decide.
 
 ## Build
 
@@ -39,3 +42,5 @@ Needs Go 1.26 or newer and Node 22 or newer, on any system:
     ui/src                the interface (Preact); ui/art holds the 3D films, ui/sound the sounds
     art                   where both come from: Blender scenes and a small synthesizer
     cmd/devserver         the interface in a browser with a pretend computer
+    internal/release      the signed word about a new version; cmd/release publishes one
+    site                  the website: the page, the download, updates and statistics; site/mirror is its copy in Iran

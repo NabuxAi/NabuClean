@@ -17,8 +17,8 @@ import (
 	"time"
 )
 
-// Version is shown in the settings.
-const Version = "1.0.0"
+// Version is shown in the settings and decides what counts as newer.
+var Version = "1.0.1"
 
 // Event is what a running job tells the window.
 type Event struct {
@@ -65,6 +65,11 @@ type Engine struct {
 	programs map[string]program
 	procs    map[string][]uint32
 	tasksRun map[string]int64
+	memo     memo
+	latest   News
+
+	looking sync.Mutex  // one look for a new version at a time
+	live    atomic.Bool // the program may use the internet: it is a real window, not a test
 }
 
 // New opens the engine with its small data folder.
@@ -74,6 +79,7 @@ func New(dir string, emit func(Event)) *Engine {
 	e.load("settings.json", &e.settings)
 	e.load("activity.json", &e.log)
 	e.load("tasks.json", &e.tasksRun)
+	e.load("online.json", &e.memo)
 	if e.tasksRun == nil {
 		e.tasksRun = map[string]int64{}
 	}
@@ -103,7 +109,7 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("%s: %v", method, r)
-			e.note(fmt.Sprintf("panic in %s: %v\n%s", method, r, debug.Stack()))
+			e.Note(fmt.Sprintf("panic in %s: %v\n%s", method, r, debug.Stack()))
 		}
 	}()
 	if len(args) == 0 {
@@ -133,9 +139,17 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		}
 		s.tidy()
 		e.mu.Lock()
+		e.changed(e.settings.Stats, s.Stats)
 		e.settings = s
 		e.mu.Unlock()
 		return s, e.save("settings.json", s)
+	case "Facts":
+		return e.facts(), nil
+	case "News":
+		return e.news(), nil
+	case "LookForUpdate":
+		go e.look(context.Background(), true)
+		return struct{}{}, nil
 	case "Start":
 		return struct{}{}, e.start(a.Job, a.Kind, a.Module, a.Args)
 	case "Stop":
@@ -190,7 +204,7 @@ func (e *Engine) start(id, kind, module string, args json.RawMessage) error {
 			defer func() {
 				if p := recover(); p != nil {
 					err = fmt.Errorf("%s: %v", module, p)
-					e.note(fmt.Sprintf("panic in %s %s: %v\n%s", kind, module, p, debug.Stack()))
+					e.Note(fmt.Sprintf("panic in %s %s: %v\n%s", kind, module, p, debug.Stack()))
 				}
 			}()
 			res, err = f(ctx, r, a)
@@ -249,8 +263,8 @@ func (e *Engine) StopAll() {
 	}
 }
 
-// note writes a line into the small log file, for finding faults later.
-func (e *Engine) note(s string) {
+// Note writes a line into the small log file, for finding faults later.
+func (e *Engine) Note(s string) {
 	f, err := os.OpenFile(filepath.Join(e.dir, "log.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return

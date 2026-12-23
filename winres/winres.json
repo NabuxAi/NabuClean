@@ -32,7 +32,7 @@
       "0409": {
         "identity": {
           "name": "NabuClean",
-          "version": "1.0.0.0"
+          "version": "1.0.1.0"
         },
         "description": "Cleaner for Windows",
         "minimum-os": "win10",
@@ -56,19 +56,19 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "1.0.0.0",
-          "product_version": "1.0.0.0"
+          "file_version": "1.0.1.0",
+          "product_version": "1.0.1.0"
         },
         "info": {
           "0409": {
             "CompanyName": "Nabu",
             "FileDescription": "NabuClean",
-            "FileVersion": "1.0.0",
+            "FileVersion": "1.0.1",
             "InternalName": "NabuClean",
             "LegalCopyright": "Nabu",
             "OriginalFilename": "NabuClean.exe",
             "ProductName": "NabuClean",
-            "ProductVersion": "1.0.0"
+            "ProductVersion": "1.0.1"
           }
         }
       }
