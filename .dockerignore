@@ -1,0 +1,13 @@
+# the website needs the Go sources, its own folder, the films of the 3D objects and the moving background of the
+# program; everything else stays outside
+*
+!go.mod
+!go.sum
+!internal/release
+!site
+!ui/art
+!ui/src
+site/dist
+site/data
+site/node_modules
+site/tools

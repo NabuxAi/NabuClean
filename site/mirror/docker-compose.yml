@@ -1,0 +1,22 @@
+# The mirror in Iran, for Coolify. Base directory /site/mirror, the domain belongs to the service "mirror" on port 80.
+# The address of its server has to stand in MIRRORS of the website, so that the website believes it who the visitor is.
+services:
+  mirror:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      - SERVICE_FQDN_MIRROR_80
+      - UPSTREAM_HOST=${UPSTREAM_HOST:-clean.nabuxai.com}
+      - MIRROR_HOST=${MIRROR_HOST:-clean.nabuxai.ir}
+    volumes:
+      - mirror-cache:/var/cache/nginx/site
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+volumes:
+  mirror-cache:
