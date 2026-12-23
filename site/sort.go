@@ -36,6 +36,7 @@ const (
 	sortFiles   = 200 // names in one question; the program sends 150
 	sortFolders = 14
 	sortWait    = 55 * time.Second
+	sortLength  = 8000 // of an answer, with what the model thinks first; some models of the chain accept 8192 at most
 )
 
 func newSorter(cfg config) *sorter {
@@ -161,7 +162,7 @@ func (s *sorter) ask(ctx context.Context, q sortQuestion) ([]sortFolder, error) 
 		return nil, err
 	}
 	body, err := json.Marshal(map[string]any{
-		"model": s.model, "temperature": 0.2, "max_tokens": 6000, "response_format": map[string]string{"type": "json_object"},
+		"model": s.model, "temperature": 0.2, "max_tokens": sortLength, "response_format": map[string]string{"type": "json_object"},
 		"messages": []map[string]string{{"role": "system", "content": fmt.Sprintf(sortRules, lang)}, {"role": "user", "content": data.String()}},
 	})
 	if err != nil {
@@ -199,7 +200,7 @@ func (s *sorter) ask(ctx context.Context, q sortQuestion) ([]sortFolder, error) 
 }
 
 // readFolders takes from the answer what is right and drops the rest: a model may add words around the JSON, name a
-// file twice or one that does not exist.
+// file twice or one that does not exist, or run out of length before the last folder.
 func readFolders(s string, files int) ([]sortFolder, error) {
 	from, to := strings.IndexByte(s, '{'), strings.LastIndexByte(s, '}')
 	if from < 0 || to < from {
@@ -211,8 +212,12 @@ func readFolders(s string, files int) ([]sortFolder, error) {
 			Files []json.RawMessage `json:"files"` // some models put the numbers in quotation marks
 		} `json:"folders"`
 	}
-	if err := json.Unmarshal([]byte(s[from:to+1]), &a); err != nil {
-		return nil, fmt.Errorf("the answer cannot be read: %w", err)
+	text := []byte(s[from : to+1])
+	if err := json.Unmarshal(text, &a); err != nil {
+		a.Folders = nil
+		if json.Unmarshal(append(text, "]}"...), &a) != nil { // it ends after a whole folder
+			return nil, fmt.Errorf("the answer cannot be read: %w", err)
+		}
 	}
 	used := make([]bool, files)
 	at := map[string]int{}
