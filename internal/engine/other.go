@@ -233,9 +233,54 @@ func heldBySomebody(files, dirs []string) ([]Holder, map[string][]uint32, error)
 	return l, parts, nil
 }
 
+// for the tests: files that are kept packed take a third of their length
+var (
+	testSqueezed = map[string]bool{}
+	testSqueeze  sync.Mutex
+)
+
+func programFolders() []candidate { return nil }
+func runningFolders() []string    { return nil }
+func pictureOf(candidate) string  { return "" }
+func squeezeFile(p string) error {
+	if strings.HasSuffix(p, ".busy") {
+		return errOpen
+	}
+	testSqueeze.Lock()
+	defer testSqueeze.Unlock()
+	testSqueezed[p] = true
+	return nil
+}
+func unpackFile(p string) error {
+	testSqueeze.Lock()
+	defer testSqueeze.Unlock()
+	if !testSqueezed[p] {
+		return errNoUse
+	}
+	delete(testSqueezed, p)
+	return nil
+}
+func realSize(p string) int64 {
+	in, err := os.Stat(p)
+	if err != nil {
+		return 0
+	}
+	testSqueeze.Lock()
+	defer testSqueeze.Unlock()
+	if testSqueezed[p] {
+		return in.Size() / 3
+	}
+	return in.Size()
+}
+
 func dropDriver(context.Context, *reporter, string) error          { return errElsewhere }
 func shrinkDisk(context.Context, *reporter, string) (int64, error) { return 0, errElsewhere }
 func hibernation(context.Context, *reporter, bool) error           { return nil }
+
+func (e *Engine) hiddenSpace(context.Context, *reporter) []Hidden { return []Hidden{} }
+
+// Trials belongs to the self-test in Windows.
+func Trials(string) map[string]string { return nil }
 
 func brokenDevices() []Device { return []Device{} }
 func menuItems() []MenuItem   { return []MenuItem{} }

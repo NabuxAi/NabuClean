@@ -70,9 +70,11 @@ type Engine struct {
 	procs    map[string][]uint32
 	names    []NameServer // as measured last
 	hidden   map[string]Hidden
-	tasksRun map[string]int64
-	memo     memo
-	latest   News
+
+	squeezable map[string]Squeezable
+	tasksRun   map[string]int64
+	memo       memo
+	latest     News
 
 	looking sync.Mutex  // one look for a new version at a time
 	live    atomic.Bool // the program may use the internet: it is a real window, not a test
@@ -274,6 +276,7 @@ func (e *Engine) job(kind, module string) jobFunc {
 		"scan cloud": e.scanCloud, "run cloud": e.runCloud,
 		"scan merge": e.scanMerge, "run merge": e.runMerge,
 		"scan sort": e.scanSort, "run sort": e.runSort,
+		"scan windows": e.scanWindows, "run windows": e.runWindows,
 		"back tidy": e.runBack,
 	}[kind+" "+module]
 }

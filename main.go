@@ -218,7 +218,7 @@ func selfTest(out, dir string) error {
 		return err
 	}
 	var steps []step
-	for _, m := range []string{"cleanup", "protection", "performance", "apps", "cloud", "lens", "clutter"} {
+	for _, m := range []string{"cleanup", "protection", "performance", "apps", "cloud", "lens", "clutter", "windows"} {
 		args, _ := json.Marshal(map[string]any{"job": m, "kind": "scan", "module": m, "args": map[string]any{"path": os.Getenv("SystemDrive") + `\`}})
 		t := time.Now()
 		if _, err := e.Call("Start", args); err != nil {
@@ -233,7 +233,7 @@ func selfTest(out, dir string) error {
 		}
 		steps = append(steps, step{m, time.Since(t).Seconds(), ev.Error, ev.Stopped, engine.Digest(ev.Result)})
 	}
-	b, err := json.MarshalIndent(map[string]any{"info": info, "steps": steps, "laps": engine.Laps()}, "", " ")
+	b, err := json.MarshalIndent(map[string]any{"info": info, "steps": steps, "laps": engine.Laps(), "trials": engine.Trials(filepath.Join(dir, "selftest"))}, "", " ")
 	if err != nil {
 		return err
 	}

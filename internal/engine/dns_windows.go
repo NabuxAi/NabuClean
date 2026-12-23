@@ -72,19 +72,21 @@ func mainAdapter() (adapter, bool) {
 	return a, true
 }
 
+type nameSettings struct { // DNS_INTERFACE_SETTINGS
+	version                         uint32
+	flags                           uint64
+	domain, servers, search         *uint16
+	registration, name, llmnr, asks uint32
+	profile                         *uint16
+}
+
 // setServers writes the name servers of a network card, separated by commas. An empty text leaves them to the router.
 func setServers(guid, list string, six bool) error {
 	id, err := windows.GUIDFromString(guid)
 	if err != nil {
 		return err
 	}
-	s := struct { // DNS_INTERFACE_SETTINGS
-		version                         uint32
-		flags                           uint64
-		domain, servers, search         *uint16
-		registration, name, llmnr, asks uint32
-		profile                         *uint16
-	}{version: 1, flags: 0x2, servers: u16(list)}
+	s := nameSettings{version: 1, flags: 0x2, servers: u16(list)}
 	if six {
 		s.flags |= 0x1
 	}

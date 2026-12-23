@@ -40,10 +40,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// onWine: the tests also run in a copy of Windows that does not know everything the real one does.
-func onWine() bool {
-	return windows.NewLazySystemDLL("ntdll.dll").NewProc("wine_get_version").Find() == nil
-}
+func onWine() bool { return inWine() }
 
 // holdOpen lets another program open the file until the answer is called.
 func holdOpen(t *testing.T, path string) func() {
