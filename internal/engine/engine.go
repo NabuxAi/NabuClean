@@ -69,6 +69,7 @@ type Engine struct {
 	programs map[string]program
 	procs    map[string][]uint32
 	names    []NameServer // as measured last
+	hidden   map[string]Hidden
 	tasksRun map[string]int64
 	memo     memo
 	latest   News

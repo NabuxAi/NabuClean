@@ -429,3 +429,13 @@ func prepareMenu(t *testing.T, p *pc) bool {
 	})
 	return true
 }
+
+func TestHiddenSpace(t *testing.T) {
+	p := newPC(t)
+	r := newReporter("x", func(Event) {})
+	defer r.close()
+	for _, h := range p.e.hiddenSpace(context.Background(), r) {
+		t.Logf("%+v", h)
+	}
+	t.Log(len(driversInUse()), "drivers in use")
+}

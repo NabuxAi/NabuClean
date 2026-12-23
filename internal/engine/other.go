@@ -233,6 +233,10 @@ func heldBySomebody(files, dirs []string) ([]Holder, map[string][]uint32, error)
 	return l, parts, nil
 }
 
+func dropDriver(context.Context, *reporter, string) error          { return errElsewhere }
+func shrinkDisk(context.Context, *reporter, string) (int64, error) { return 0, errElsewhere }
+func hibernation(context.Context, *reporter, bool) error           { return nil }
+
 func brokenDevices() []Device { return []Device{} }
 func menuItems() []MenuItem   { return []MenuItem{} }
 func regTidy(bool, string)    {}

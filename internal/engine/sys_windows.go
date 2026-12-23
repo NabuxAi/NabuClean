@@ -271,7 +271,7 @@ func reveal(p string) error {
 }
 
 func openSettings(uri string) error {
-	own := map[string][2]string{"nabuclean:devices": {"mmc.exe", "devmgmt.msc"}, "nabuclean:protection": {"SystemPropertiesProtection.exe", ""}}
+	own := map[string][2]string{"nabuclean:devices": {"mmc.exe", "devmgmt.msc"}, "nabuclean:protection": {"SystemPropertiesProtection.exe", ""}, "nabuclean:search": {"control.exe", "srchadmin.dll"}}
 	if t, ok := own[uri]; ok {
 		return windows.ShellExecute(0, u16("open"), u16(system32(t[0])), u16(t[1]), nil, windows.SW_SHOWNORMAL)
 	}
