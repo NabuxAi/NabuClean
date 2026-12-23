@@ -29,6 +29,11 @@ export const admin = ({ js, css, media }) => `<!doctype html>
   <section class="tiles" id="tiles" aria-label="خلاصه"></section>
   <section class="two" id="time"></section>
   <section class="grid" id="kinds" aria-label="مشخصات سیستم‌ها"></section>
+  <section class="card list" id="mails">
+    <div class="top"><h2>ایمیل‌ها</h2><p class="hint" id="mailsum"></p><a class="plain" id="mailcsv" href="/admin/emails.csv">گرفتن همهٔ ایمیل‌ها</a></div>
+    <div class="scroll"><table><thead><tr><th scope="col">ایمیل</th><th scope="col">اولین بار</th><th scope="col">آخرین بار</th><th scope="col">خبر می‌خواهد</th><th scope="col">زبان</th></tr></thead><tbody id="mailrows"></tbody></table></div>
+    <button class="plain more" id="mailmore" hidden>بقیه را نشان بده</button>
+  </section>
   <section class="card list">
     <div class="top"><h2>سیستم‌ها</h2><input id="find" type="search" placeholder="جست‌وجو: پردازنده، گرافیک، نسخه…" aria-label="جست‌وجو در سیستم‌ها"><button class="plain" id="csv">گرفتن فایل اکسل</button></div>
     <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>

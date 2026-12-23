@@ -11,7 +11,7 @@ const iso = (s) => `\u2067${s}\u2069`; // keeps Persian words in order inside a 
 const word = (s) => el('bdi', { dir: /[آ-ی]/.test(s) ? 'rtl' : 'ltr', textContent: s });
 const back = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
 
-let data, range = 30, sort = ['last', -1], shown = 100;
+let data, range = 30, sort = ['last', -1], shown = 100, mails = 20;
 
 /* ---- tip ---- */
 const tip = $('#tip');
@@ -142,6 +142,14 @@ function csv() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
 }
 
+/* ---- email addresses ---- */
+function letters() {
+  const l = data.emails || [];
+  $('#mailsum').textContent = `${num(data.readers)} نفر، ${num(data.news)} نفر خبر می‌خواهند`;
+  $('#mailrows').replaceChildren(...(l.length ? l.slice(0, mails).map((r) => el('tr', {}, el('td', {}, word(r.email)), ...[day(r.first), day(r.last), r.news ? 'بله' : 'نه', r.lang === 'fa' ? 'فارسی' : 'انگلیسی'].map((s) => el('td', { textContent: s })))) : [el('tr', {}, el('td', { colSpan: 5, textContent: 'هنوز کسی ایمیل نداده است.' }))]));
+  $('#mailmore').hidden = l.length <= mails;
+}
+
 /* ---- all of it ---- */
 function draw() {
   const days = Array.from({ length: range }, (_, i) => back(data.today, range - 1 - i)), before = days.map((d) => back(d, range));
@@ -158,6 +166,7 @@ function draw() {
   $('#time').replaceChildren(chart('سیستم‌های فعال در هر روز', days, days.map((d) => data.active[d] || 0)), chart('دانلود در هر روز', days, days.map(down), true));
   const seen = data.rows.filter((r) => r.last >= days[0]);
   $('#kinds').replaceChildren(...kinds(seen));
+  letters();
   table();
 }
 async function open() {
@@ -179,4 +188,5 @@ $('#out').addEventListener('click', async () => { await fetch('/admin/logout', {
 $('#find').addEventListener('input', () => { shown = 100; table(); });
 $('#more').addEventListener('click', () => { shown += 400; table(); });
 $('#csv').addEventListener('click', csv);
+$('#mailmore').addEventListener('click', () => { mails += 200; letters(); });
 open();

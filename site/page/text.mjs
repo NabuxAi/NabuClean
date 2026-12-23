@@ -106,17 +106,25 @@ export const en = {
     say: ['It never deletes anything you have not seen.', 'Your own files go to the Recycle Bin, not into nothing.', 'No account, no ads, no paid version behind a button.', 'The code is open. Anyone can check.'],
     code: 'Read the code on GitHub',
   },
+  ask: {
+    label: 'Your email address', news: 'Tell me about new versions and other things Nabu makes', link: 'Get link',
+    note: 'We keep the address on our own server and give it to nobody.',
+    phone: 'NabuClean runs on Windows. Leave your email address, get your link and send it to your PC.',
+    got: ['Your download has started. If it has not,', 'use this link.'], send: 'Here is your link. It works for 7 days.', copy: 'Copy the link',
+    says: { email: 'This does not look like an email address.', domain: 'There is no mail at the address behind the @. Is it spelled right?', busy: 'Too many tries. Please wait an hour.', soon: 'The first version is on its way, please come back soon.', later: 'This did not work. Please try again in a moment.' },
+  },
   down: {
     name: 'Download', h: 'Ready when you are.', btn: 'Download', again: 'Started',
     steps: [['Open the file.', 'It is one file, nothing gets installed.'], ['Let Windows know.', 'The program is new, so a blue window may appear: click “More info”, then “Run anyway”.'], ['Press Scan and look.', 'Press Run once you agree with the list.']],
     facts: [['Version', '{version}'], ['Size', '{size}'], ['Needs', 'Windows 10 or 11, 64-bit'], ['Price', 'Free']],
-    sha: 'SHA-256', copy: 'Copy', copied: 'Copied', phone: 'NabuClean runs on Windows. Open this page on your PC to download it.', share: 'Send the link to my PC',
+    sha: 'SHA-256', copy: 'Copy', copied: 'Copied', share: 'Send the link to my PC',
     blue: ['Windows protected your PC', 'Microsoft Defender SmartScreen prevented an unrecognized app from starting.', 'More info', 'Run anyway'],
   },
   faq: {
     name: 'Questions', h: 'Before you ask.',
     list: [
       ['Does it really cost nothing?', 'Yes. There is no paid version, no advertising and no account. The source code is public.'],
+      ['Why do you want my email address?', 'To know who uses NabuClean. We write to you only if you tick the box for news. You can delete the address yourself at any time, at the bottom of the privacy page.'],
       ['What exactly does it delete?', 'Only what is ticked, and you see the list first. Junk and caches are deleted for good, because in the Recycle Bin they would only take up the same room again. Your own files, such as duplicates, large files and downloads, always go to the Recycle Bin.'],
       ['Why does Windows warn me at the first start?', 'Windows warns about every program that few people have used so far and that carries no paid certificate. NabuClean has none yet. The SHA-256 next to the download shows whether your file is the real one.'],
       ['Does it send anything about me?', 'Not by itself. At the first start it asks whether it may send a few facts about your PC, such as the Windows version, processor, memory and graphics card. No names, no files. Say no and it sends none of that. Switch it off later and what was sent is deleted.'],
@@ -236,17 +244,25 @@ export const fa = {
     say: ['چیزی را که ندیده‌اید هرگز پاک نمی‌کند.', 'فایل‌های خودتان به سطل بازیافت می‌روند، نه به هیچ.', 'نه حساب کاربری، نه تبلیغ، نه نسخهٔ پولی پشت یک دکمه.', 'کدش باز است. هر کسی می‌تواند نگاهش کند.'],
     code: 'دیدن کد در گیت‌هاب',
   },
+  ask: {
+    label: 'ایمیل شما', news: 'خبر نسخه‌های تازه و کارهای دیگر نابو را برایم بفرستید', link: 'گرفتن لینک',
+    note: 'ایمیل روی سرور خودمان می‌ماند و به کسی داده نمی‌شود.',
+    phone: 'نابوکلین روی ویندوز اجرا می‌شود. ایمیلتان را بنویسید، لینکتان را بگیرید و به کامپیوترتان بفرستید.',
+    got: ['دانلود شروع شد. اگر نشد،', 'این لینک را بزنید.'], send: 'این هم لینک شما. تا ۷ روز کار می‌کند.', copy: 'کپی لینک',
+    says: { email: 'این شبیه نشانی ایمیل نیست.', domain: 'نشانی بعد از @ ایمیل نمی‌گیرد. درست نوشته‌اید؟', busy: 'تلاش‌ها زیاد شد. یک ساعت دیگر دوباره امتحان کنید.', soon: 'نسخهٔ اول در راه است؛ کمی بعد سر بزنید.', later: 'نشد. چند لحظهٔ دیگر دوباره امتحان کنید.' },
+  },
   down: {
     name: 'دانلود', h: 'هر وقت شما آماده باشید.', btn: 'دانلود', again: 'شروع شد',
     steps: [['فایل را باز کنید.', 'فقط یک فایل است و چیزی نصب نمی‌شود.'], ['به ویندوز بگویید می‌شناسیدش.', 'برنامه تازه است و شاید یک پنجرهٔ آبی باز شود: روی «More info» و بعد «Run anyway» بزنید.'], ['«اسکن» را بزنید و نگاه کنید.', 'وقتی با فهرست موافق بودید «اجرا» را بزنید.']],
     facts: [['نسخه', '{version}'], ['حجم', '{size}'], ['نیاز دارد به', 'ویندوز ۱۰ یا ۱۱، ۶۴ بیتی'], ['قیمت', 'رایگان']],
-    sha: 'SHA-256', copy: 'کپی', copied: 'کپی شد', phone: 'نابوکلین روی ویندوز اجرا می‌شود. این صفحه را روی کامپیوترتان باز کنید.', share: 'فرستادن لینک به کامپیوتر',
+    sha: 'SHA-256', copy: 'کپی', copied: 'کپی شد', share: 'فرستادن لینک به کامپیوتر',
     blue: ['Windows protected your PC', 'Microsoft Defender SmartScreen prevented an unrecognized app from starting.', 'More info', 'Run anyway'],
   },
   faq: {
     name: 'سؤال‌ها', h: 'پیش از آنکه بپرسید.',
     list: [
       ['واقعاً رایگان است؟', 'بله. نه نسخهٔ پولی دارد، نه تبلیغ، نه حساب کاربری. کد برنامه هم برای همه باز است.'],
+      ['چرا ایمیل می‌خواهید؟', 'تا بدانیم چه کسانی از نابوکلین استفاده می‌کنند. فقط اگر تیک خبرها را بزنید برایتان می‌نویسیم. هر وقت بخواهید می‌توانید ایمیلتان را خودتان از پایین صفحهٔ حریم خصوصی پاک کنید.'],
       ['دقیقاً چه چیزی را پاک می‌کند؟', 'فقط چیزی که تیک خورده، و پیش از آن فهرستش را می‌بینید. فایل‌های اضافه و حافظهٔ پنهان برای همیشه پاک می‌شوند، چون در سطل بازیافت دوباره همان جا را می‌گیرند. فایل‌های خودتان، مثل نسخه‌های تکراری و فایل‌های حجیم و دانلودها، همیشه به سطل بازیافت می‌روند.'],
       ['چرا ویندوز بار اول هشدار می‌دهد؟', 'ویندوز برای هر برنامه‌ای که هنوز کم استفاده شده و گواهی پولی ندارد هشدار می‌دهد. نابوکلین هنوز این گواهی را ندارد. کد SHA-256 کنار دانلود نشان می‌دهد فایلی که گرفته‌اید اصل است یا نه.'],
       ['چیزی دربارهٔ من می‌فرستد؟', 'خودسرانه نه. بار اول می‌پرسد اجازه دارد چند مشخصهٔ سیستم مثل نسخهٔ ویندوز، پردازنده، رم و کارت گرافیک را بفرستد یا نه؛ بدون نام و بدون فایل. اگر بگویید نه، هیچ‌کدام را نمی‌فرستد. اگر بعداً خاموشش کنید، چیزی که فرستاده بود پاک می‌شود.'],

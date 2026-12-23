@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -11,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +34,7 @@ const mirror = "89.44.240.182"
 
 func pages() fstest.MapFS {
 	html := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
-	body := `<html><link rel="canonical" href="{canonical}"><script>go()</script><a href="{download}">v{version} {size} {sha}</a>` + strings.Repeat("text ", 400)
+	body := `<html><link rel="canonical" href="{canonical}"><script>go()</script><a>v{version} {size} {sha}</a>` + strings.Repeat("text ", 400)
 	return fstest.MapFS{"en.html": html(body), "fa.html": html(body), "privacy-en.html": html("privacy {canonical}"), "privacy-fa.html": html("حریم {canonical}"), "admin.html": html("dashboard"), "s/page.1.js": html("let a = 1")}
 }
 
@@ -53,7 +55,21 @@ func (w *world) open() {
 	if err != nil {
 		w.Fatal(err)
 	}
+	s.takesMail = func(_ context.Context, domain string) bool { return !strings.HasSuffix(domain, ".invalid") }
 	w.s = s
+}
+
+// program is how an installed NabuClean asks.
+var program = []string{"User-Agent", "NabuClean/1.0.0"}
+
+// get fills in the form for the download.
+func (w *world) get(email string, more ...string) *httptest.ResponseRecorder {
+	w.Helper()
+	q := url.Values{"email": {email}, "lang": {"fa"}}
+	for _, m := range more {
+		q.Set(m, "1")
+	}
+	return w.ask("POST", "/get", strings.NewReader(q.Encode()), "Content-Type", "application/x-www-form-urlencoded")
 }
 
 func (w *world) ask(method, target string, body io.Reader, head ...string) *httptest.ResponseRecorder {
@@ -139,8 +155,8 @@ func TestPages(t *testing.T) {
 
 func TestPublish(t *testing.T) {
 	w := newWorld(t)
-	if r := w.ask("GET", "/download", nil); r.Code != http.StatusServiceUnavailable {
-		t.Errorf("download before the first version: %d", r.Code)
+	if r := w.get("a@example.com"); r.Code != http.StatusServiceUnavailable || len(w.s.readers.list()) != 0 {
+		t.Errorf("a link before the first version: %d", r.Code)
 	}
 	if r := w.ask("GET", "/api/latest", nil); r.Code != http.StatusNotFound {
 		t.Errorf("latest before the first version: %d", r.Code)
@@ -170,19 +186,15 @@ func TestPublish(t *testing.T) {
 	if !strings.Contains(page, "v۱٫۰٫۱ ۱ مگابایت") {
 		t.Errorf("the page does not show the version: %.200s", page)
 	}
-	r := w.ask("GET", "/download", nil)
-	if r.Code != http.StatusFound || r.Header().Get("Location") != "/download/1.0.1/NabuClean.exe" {
-		t.Fatalf("download: %d %s", r.Code, r.Header().Get("Location"))
-	}
-	r = w.ask("GET", "/download/1.0.1/NabuClean.exe", nil)
+	r := w.ask("GET", "/download/1.0.1/NabuClean.exe", nil, program...)
 	if r.Code != 200 || !bytes.Equal(r.Body.Bytes(), one) || !strings.Contains(r.Header().Get("Content-Disposition"), "NabuClean.exe") {
 		t.Errorf("file: %d %d %v", r.Code, r.Body.Len(), r.Header())
 	}
-	if r = w.ask("GET", "/download/1.0.1/NabuClean.exe", nil, "Range", "bytes=3-8"); r.Code != http.StatusPartialContent || r.Body.String() != "oneone" {
+	if r = w.ask("GET", "/download/1.0.1/NabuClean.exe", nil, append(program, "Range", "bytes=3-8")...); r.Code != http.StatusPartialContent || r.Body.String() != "oneone" {
 		t.Errorf("part of the file: %d %q", r.Code, r.Body)
 	}
 	for _, p := range []string{"/download/1.0.1/release.json", "/download/9.9.9/NabuClean.exe", "/download/x/NabuClean.exe"} {
-		if r := w.ask("GET", p, nil); r.Code != http.StatusNotFound {
+		if r := w.ask("GET", p, nil, program...); r.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", p, r.Code)
 		}
 	}
@@ -195,7 +207,7 @@ func TestPublish(t *testing.T) {
 	if r := w.publish(w.signed("1.0.2", two, w.key), two); r.Code != http.StatusCreated {
 		t.Fatalf("second version: %d %s", r.Code, r.Body)
 	}
-	if r := w.ask("GET", "/download/1.0.1/NabuClean.exe", nil); r.Header().Get("Location") != "/download/1.0.2/NabuClean.exe" {
+	if r := w.ask("GET", "/download/1.0.1/NabuClean.exe", nil, program...); r.Header().Get("Location") != "/download/1.0.2/NabuClean.exe" {
 		t.Errorf("an old address leads to %q", r.Header().Get("Location"))
 	}
 	// after a restart
@@ -226,7 +238,11 @@ func TestTrial(t *testing.T) {
 	}
 	file := func(version string, want []byte) {
 		t.Helper()
-		r := w.ask("GET", "/download/"+version+"/NabuClean.exe", nil)
+		head := program
+		if v := w.s.rel.tried(); v != nil && v.Version == version {
+			head = nil // whoever knows the address of a trial may try it
+		}
+		r := w.ask("GET", "/download/"+version+"/NabuClean.exe", nil, head...)
 		if r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), want) {
 			t.Errorf("%s: %d, %.10q", version, r.Code, r.Body)
 		}
@@ -240,7 +256,7 @@ func TestTrial(t *testing.T) {
 		if err != nil || v.Version != version {
 			t.Errorf("offered: %v %v, not %s", v, err, version)
 		}
-		if to := w.ask("GET", "/download", nil).Header().Get("Location"); to != "/download/"+version+"/NabuClean.exe" {
+		if to := w.get("a@example.com").Header().Get("Location"); !strings.HasPrefix(to, "/download/"+version+"/NabuClean.exe?p=") {
 			t.Errorf("the button leads to %s", to)
 		}
 	}
@@ -532,5 +548,96 @@ func TestSort(t *testing.T) {
 		if r := w.ask("POST", "/api/sort", strings.NewReader(question)); r.Code != want {
 			t.Errorf("question %d of the day: %d, expected %d", i+2, r.Code, want)
 		}
+	}
+}
+
+func TestGet(t *testing.T) {
+	w := newWorld(t)
+	at := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	exe := bytes.Repeat([]byte("one"), 1000)
+	w.publish(w.signed("1.0.1", exe, w.key), exe)
+	w.s.readers.now = func() time.Time { return at }
+
+	// without an address there is no program
+	pass := strings.TrimPrefix(w.get("first@example.com").Header().Get("Location"), "/download/1.0.1/NabuClean.exe")
+	if !strings.HasPrefix(pass, "?p=") {
+		t.Fatalf("link: %q", pass)
+	}
+	for _, p := range []string{"/download", "/download/1.0.1/NabuClean.exe", "/download/1.0.0/NabuClean.exe", "/download/1.0.1/NabuClean.exe?p=", "/download/1.0.1/NabuClean.exe?p=9999999999." + strings.Repeat("0", 32), "/download/1.0.1/NabuClean.exe" + pass[:len(pass)-1], "/download/1.0.1/NabuClean.exe?p=" + w.s.pass(time.Now().Unix()-1)} {
+		if r := w.ask("GET", p, nil, "User-Agent", "Mozilla/5.0"); r.Code != http.StatusFound || r.Header().Get("Location") != "/#download" || r.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: %d %s", p, r.Code, r.Header().Get("Location"))
+		}
+	}
+	for name, head := range map[string][]string{"/download/1.0.1/NabuClean.exe" + pass: nil, "/download/1.0.1/NabuClean.exe": program} {
+		if r := w.ask("GET", name, nil, head...); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), exe) {
+			t.Errorf("%s: %d", name, r.Code)
+		}
+	}
+	if r := w.ask("GET", "/download/1.0.0/NabuClean.exe"+pass, nil); r.Header().Get("Location") != "/download/1.0.1/NabuClean.exe"+pass {
+		t.Errorf("a link to an older version leads to %q", r.Header().Get("Location"))
+	}
+
+	for _, bad := range []string{"", "x", "a@b", "a b@example.com", "a@@example.com", "a@example..com", ".a@example.com", "a@-example.com", "<b>@example.com", "a@example.com\nb@example.com", "a@example.invalid", strings.Repeat("a", 65) + "@example.com", "a@" + strings.Repeat("abc.", 70) + "com", "a@127.0.0.1"} {
+		if r := w.get(bad); r.Code != http.StatusBadRequest || r.Header().Get("Location") != "" {
+			t.Errorf("%.40q: %d", bad, r.Code)
+		}
+	}
+	at = at.Add(48 * time.Hour)
+	w.get(" First@Example.com ", "news")
+	w.get("first@example.com") // without the tick: that is no withdrawal
+	w.get("+second.one@mail.example.co.uk")
+	r := w.ask("POST", "/get", strings.NewReader("email=third@example.com"), "Content-Type", "application/x-www-form-urlencoded", "Accept", "application/json")
+	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"url":"/download/1.0.1/NabuClean.exe?p=`) {
+		t.Errorf("answer for the script: %d %s", r.Code, r.Body)
+	}
+	r = w.ask("POST", "/get", strings.NewReader("email=third@example.invalid"), "Content-Type", "application/x-www-form-urlencoded", "Accept", "application/json")
+	if r.Code != http.StatusBadRequest || strings.TrimSpace(r.Body.String()) != `{"error":"domain"}` {
+		t.Errorf("refusal for the script: %d %s", r.Code, r.Body)
+	}
+
+	// after a restart, with a last line that was cut off
+	f, _ := os.OpenFile(w.s.readers.path, os.O_APPEND|os.O_WRONLY, 0)
+	_, _ = f.WriteString(`{"email":"cut@exam`)
+	_ = f.Close()
+	w.open()
+	l := w.s.readers.list()
+	if len(l) != 3 || l[2] != (reader{"first@example.com", "2026-12-24", "2026-12-26", "fa", true}) || l[1].Lang != "en" {
+		t.Errorf("list: %+v", l)
+	}
+	if in, err := os.Stat(w.s.readers.path); err != nil || in.Mode().Perm() != 0o600 {
+		t.Errorf("anybody can read the addresses: %v %v", in, err)
+	}
+	if r := w.ask("GET", "/download/1.0.1/NabuClean.exe"+pass, nil); r.Code != http.StatusOK {
+		t.Errorf("a link does not outlive a restart: %d", r.Code)
+	}
+
+	// only the owner sees them
+	if r := w.ask("GET", "/admin/emails.csv", nil); r.Code != http.StatusUnauthorized || strings.Contains(r.Body.String(), "@") {
+		t.Errorf("the list without a login: %d", r.Code)
+	}
+	cookie := []string{"Cookie", cookieName + "=" + w.s.ticket(time.Now().Unix()+1000)}
+	if s := w.ask("GET", "/admin/emails.csv", nil, cookie...).Body.String(); !strings.Contains(s, "first@example.com,2026-12-24,2026-12-26,fa,yes\n") || !strings.Contains(s, "\n'+second.one@") {
+		t.Errorf("table: %s", s)
+	}
+	if s := w.ask("GET", "/admin/data", nil, cookie...).Body.String(); !strings.Contains(s, `"readers":3,"news":1`) {
+		t.Errorf("dashboard: %s", s)
+	}
+
+	for _, e := range []string{"FIRST@example.com", "nobody@example.com"} {
+		r := w.ask("POST", "/drop", strings.NewReader("lang=fa&email="+e), "Content-Type", "application/x-www-form-urlencoded")
+		if r.Code != http.StatusSeeOther || r.Header().Get("Location") != "/fa/privacy#gone" {
+			t.Errorf("drop %s: %d %s", e, r.Code, r.Header().Get("Location"))
+		}
+	}
+	w.open()
+	raw, _ := os.ReadFile(w.s.readers.path)
+	if len(w.s.readers.list()) != 2 || bytes.Contains(raw, []byte("first@")) {
+		t.Errorf("a deleted address is still there: %s", raw)
+	}
+	for i := 0; i < 130; i++ {
+		r = w.get("many@example.com")
+	}
+	if r.Code != http.StatusTooManyRequests {
+		t.Errorf("on and on: %d", r.Code)
 	}
 }

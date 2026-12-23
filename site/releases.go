@@ -219,33 +219,30 @@ func (s *site) latest(w http.ResponseWriter, r *http.Request) {
 	p.raw.send(w, r, "public, max-age=300")
 }
 
-// download leads to the file of the present version. That address never changes its content, so mirrors may keep it.
-func (s *site) download(w http.ResponseWriter, r *http.Request) {
-	p := s.rel.current()
-	if p == nil {
-		http.Error(w, "The first version is on its way, please come back soon.", http.StatusServiceUnavailable)
-		return
-	}
-	if r.Method == http.MethodGet && s.limit.allow("download "+s.client(r), 30) {
-		s.stats.download(languageOf(r))
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, "/download/"+p.Version+"/"+release.File, http.StatusFound)
-}
-
+// downloadVersion hands out the program. An address never changes its content, so mirrors may keep it; they have to ask
+// for the link themselves, see site/mirror.
 func (s *site) downloadVersion(w http.ResponseWriter, r *http.Request) {
 	p, keep := s.rel.current(), forever
-	version := r.PathValue("version")
+	version, open := r.PathValue("version"), false
 	if t := s.rel.tried(); t != nil && t.Version == version {
-		p, keep = t, "no-store" // another trial, or the version itself, may come to the same address
+		p, keep, open = t, "no-store", true // another trial, or the version itself, may come to the same address
 	}
 	if p == nil || r.PathValue("name") != release.File || !release.Newer(version, "") {
 		http.NotFound(w, r)
 		return
 	}
+	if !open && !s.mayFetch(r) {
+		toForm(w, r)
+		return
+	}
 	if version != p.Version {
 		if release.Newer(p.Version, version) { // an old address
-			http.Redirect(w, r, "/download/"+p.Version+"/"+release.File, http.StatusFound)
+			to := "/download/" + p.Version + "/" + release.File
+			if q := r.URL.RawQuery; q != "" {
+				to += "?" + q
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			http.Redirect(w, r, to, http.StatusFound)
 			return
 		}
 		http.NotFound(w, r)

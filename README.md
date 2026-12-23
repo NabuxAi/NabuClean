@@ -52,4 +52,4 @@ but a few files of its own. With `-only lens,windows` it looks at these parts al
     art                   where both come from: Blender scenes and a small synthesizer
     cmd/devserver         the interface in a browser with a pretend computer
     internal/release      the signed word about a new version; cmd/release publishes one
-    site                  the website: the page, the download, updates and statistics; site/mirror is its copy in Iran
+    site                  the website: the page, the download (for an email address), updates and statistics; site/mirror is its copy in Iran
