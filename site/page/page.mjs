@@ -98,6 +98,9 @@ const plain = (t, k, sky, hot) => `
     <dl>${t[k].list.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></div>
 </section>`;
 
+// This chapter shows the AI sorting by subject. The page only tells of what works, so it waits until the gateway knows our
+// key; until then the program sorts by type, and says so.
+const AI = false;
 const heap = (t) => `
 <section class="heap" id="sort" data-sky="sort" data-scene="heap" style="--hot:#ffd970">
   <div class="pin"><div class="wrap">
@@ -112,7 +115,7 @@ const twins = (t) => `
 <section class="twins" data-sky="clutter" data-scene="twins" style="--hot:#57ffc4">
   <div class="pin"><div class="wrap">
     <div class="say">${head(t, 'twins')}<p class="body">${esc(t.twins.p)}</p></div>
-    <div class="deck">${t.twins.at.map((p, i) => `<figure class="copy"><div class="pic">${photo(i)}<span class="tri">${icon('play', 26)}</span></div><figcaption><b dir="ltr">${esc(t.twins.file)}</b><span dir="ltr">${esc(p)}</span><i>${esc(t.twins.size)}</i></figcaption>${i === 0 ? `<em>${icon('check', 15)}${esc(t.twins.stays)}</em>` : ''}</figure>`).join('')}</div>
+    <div class="deck">${t.twins.at.map((p, i) => `<figure class="copy"><div class="pic">${photo(i)}<span class="tri">${icon('play', 26)}</span></div><figcaption><b dir="ltr">${esc(t.twins.file)}</b><span dir="ltr">${esc(p)}</span><i dir="auto">${esc(t.twins.size)}</i></figcaption>${i === 0 ? `<em>${icon('check', 15)}${esc(t.twins.stays)}</em>` : ''}</figure>`).join('')}</div>
     <p class="big"><b class="count">${digits(t, '16.4')}</b><span>${esc(t.twins.unit)}<br>${esc(t.twins.free)}</span></p>
   </div></div>
 </section>`;
@@ -203,7 +206,7 @@ export const page = (t, { js, css, media }) => ((m = media), `<!doctype html>
   <a class="lang" href="/${t.other}" hreflang="${t.other}" lang="${t.other}">${esc(t.otherName)}</a>
   <a class="btn small" href="#download">${esc(t.get)}</a>
 </div></header>
-<main id="content">${[hero, clean, guard, speed, hush, (x) => plain(x, 'only', 'windows', '#7ae9ff'), twins, heap, (x) => plain(x, 'both', 'sort', '#ffd970'), map, pair, promise, down, faq].map((f) => f(t)).join('')}
+<main id="content">${[hero, clean, guard, speed, hush, (x) => plain(x, 'only', 'windows', '#7ae9ff'), twins, ...(AI ? [heap] : []), (x) => plain(x, 'both', AI ? 'sort' : 'clutter', AI ? '#ffd970' : '#57ffc4'), map, pair, promise, down, faq].map((f) => f(t)).join('')}
 </main>${foot(t)}
 <script type="application/json" id="files">${JSON.stringify(FILES(t)).replace(/</g, '\\u003c')}</script>
 </body>
