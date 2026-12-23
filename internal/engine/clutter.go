@@ -102,6 +102,7 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 	var count int64
 	// The files of a project or a program only work together: a copy in there is not one too many.
 	tied := map[string]bool{}
+	end := lap("clutter list")
 	walkDirs(ctx, roots, 6, func(dir string, list []entry, err error) []string {
 		if err != nil {
 			return nil
@@ -142,7 +143,7 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 		}
 		return more
 	})
-	if ctx.Err() != nil {
+	if end(); ctx.Err() != nil {
 		return nil, nil
 	}
 	r.at(0.35)
@@ -163,6 +164,7 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 	sort.Slice(groups, func(i, k int) bool { return groups[i].size > groups[k].size })
 	idx := &clutterIndex{allowed: map[string]bool{}, known: map[string]seen{}}
 	var second []group
+	end = lap("clutter beginnings")
 	for _, g := range groups {
 		if ctx.Err() != nil {
 			return nil, nil
@@ -186,6 +188,8 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 			}
 		}
 	}
+	end()
+	end = lap("clutter contents")
 	work, did = 0, 0
 	for _, g := range second {
 		work += int64(len(g.files)) * g.size
@@ -236,9 +240,12 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 		})
 	}
 	bySaving(idx.sets)
+	end()
+	end = lap("clutter folders")
 	if res.Folders, res.Alike = e.dupFolders(ctx, r, idx.sets, idx.known, func(d string) bool { return tied[d] }); ctx.Err() != nil {
 		return nil, nil
 	}
+	end()
 	idx.dirs = res.Folders
 	union := map[string]int64{}
 	inCopy := func(p string) bool {
@@ -302,9 +309,7 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 	for _, b := range union {
 		res.Bytes += b
 	}
-	e.mu.Lock()
-	e.clutter = idx
-	e.mu.Unlock()
+	e.keep(ctx, func() { e.clutter = idx })
 	return res, nil
 }
 

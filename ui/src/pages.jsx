@@ -179,9 +179,9 @@ export function describe(id, r, t, ui) {
     const app = (a) => ({ id: a.id, name: a.name, sub: [a.publisher, a.version].filter(Boolean).join(' · '), glyph: 'app', icon: a.icon, bytes: a.bytes, time: a.installed, right: a.installed ? date(a.installed) : ' ', path: a.path, button: { label: t.uninstall, run: () => ui.ask({ title: t.uninstallAsk(a.name), text: t.uninstallText, yes: t.uninstall }, async () => { try { await call('Uninstall', { id: a.id }); } catch (e) { fail(e); } }) } });
     const list = upd.map((u) => ({ id: u.id, name: u.name, glyph: 'app', value: u.available }));
     return {
-      head: t.apps.head(num(upd.length), num(r.apps.length)), all: () => ui.open('uninstall'), allLabel: t.apps.all,
+      head: r.unknown && !upd.length ? t.apps.unknownHead(num(r.apps.length)) : t.apps.head(num(upd.length), num(r.apps.length)), all: () => ui.open('uninstall'), allLabel: t.apps.all,
       cards: [
-        { key: 'updates', shape: 'tall', trio: ['update', 'app', 'store'], title: upd.length ? f.count(num(upd.length), c.updates[0]) : f.none(c.updates[0]), desc: c.updates[1], review: upd.length ? () => ui.open('updates') : null, reviewLabel: t.review, go: upd.length ? () => ui.run(upd.map((u) => u.id), list) : null, goLabel: t.update },
+        { key: 'updates', shape: 'tall', trio: ['update', 'app', 'store'], title: upd.length ? f.count(num(upd.length), c.updates[0]) : r.unknown ? t.apps.unknownCard[0] : f.none(c.updates[0]), desc: r.unknown && !upd.length ? t.apps.unknownCard[1] : c.updates[1], review: upd.length ? () => ui.open('updates') : null, reviewLabel: t.review, go: upd.length ? () => ui.run(upd.map((u) => u.id), list) : null, goLabel: t.update },
         { key: 'uninstall', shape: 'wide', glyph: 'app', icons: r.apps.filter((a) => a.icon).slice(0, 3).map((a) => a.icon), title: c.uninstall[0], desc: c.uninstall[1], review: () => ui.open('uninstall'), reviewLabel: t.review },
         { key: 'big', shape: 'wide', glyph: 'disk', icons: [...r.apps].sort((a, b) => b.bytes - a.bytes).filter((a) => a.icon).slice(0, 3).map((a) => a.icon), title: c.big[0], desc: [...r.apps].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((a) => `${a.name} (${size(a.bytes)})`).join(t.dir === 'rtl' ? '، ' : ', '), review: () => ui.open('uninstall'), reviewLabel: t.review },
       ],

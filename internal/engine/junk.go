@@ -179,11 +179,15 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 	var wg sync.WaitGroup
 	gate := make(chan struct{}, 4)
 	for _, u := range rules {
+		if gate <- struct{}{}; ctx.Err() != nil {
+			break
+		}
 		wg.Add(1)
-		gate <- struct{}{}
 		go func() {
+			end := lap("cleanup " + u.ID)
 			defer func() {
 				<-gate
+				end()
 				mu.Lock()
 				done++
 				r.at(done / total)
@@ -282,9 +286,7 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 		sort.SliceStable(g.Items, func(a, b int) bool { return g.Items[a].Bytes > g.Items[b].Bytes })
 		res.Groups = append(res.Groups, g)
 	}
-	e.mu.Lock()
-	e.junk = kept
-	e.mu.Unlock()
+	e.keep(ctx, func() { e.junk = kept })
 	return res, nil
 }
 

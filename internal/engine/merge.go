@@ -252,9 +252,7 @@ func (e *Engine) scanMerge(ctx context.Context, r *reporter, a jobArgs) (any, er
 	}
 	m.Room = freeOn(roots[0])
 	pl.dirs = dirs
-	e.mu.Lock()
-	e.merge = pl
-	e.mu.Unlock()
+	e.keep(ctx, func() { e.merge = pl })
 	return m, nil
 }
 

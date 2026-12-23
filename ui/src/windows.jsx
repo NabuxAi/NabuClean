@@ -259,7 +259,7 @@ export function windowsView(r, t, ui) {
     cards: [],
     board: [
       card('sw', 'switches', 'ads', nags.length ? w.nuisances(num(nags.length)) : w.calm, w.nuisancesText, { trio: [nags.length ? 'ads' : 'shieldok', 'eye', 'spark'], go: nags.length ? (can.length ? quiet : admin) : null, goLabel: w.off }),
-      card('sq', 'squeeze', 'shrink', big.length ? w.canShrink(size(gain)) : w.shrunk, w.shrinkText, { side: icons.length > 1 ? <span class="b-icons">{icons.map((s) => <img key={s.id} src={s.icon} alt="" />)}</span> : <Glyph name="shrink" tone="windows" size={86} /> }),
+      card('sq', 'squeeze', 'shrink', big.length ? w.canShrink(size(gain)) : w.shrunk, r.later ? w.later(num(r.later)) : w.shrinkText, { side: icons.length > 1 ? <span class="b-icons">{icons.map((s) => <img key={s.id} src={s.icon} alt="" />)}</span> : <Glyph name="shrink" tone="windows" size={86} /> }),
       card('sp', 'space', 'layers', hiddenBytes ? w.hidden(size(hiddenBytes)) : w.hiddenNone, w.hiddenText),
       card('bo', 'boots', 'power', now ? w.startsIn(secs(now.desktop + now.quiet, w)) : w.startsNone, b.state === 'locked' ? w.startsLocked : !now ? w.startsEmpty : slow.length ? w.heldBy(list(b.slow.slice(0, 2).map((s) => whole(s.name)))) : w.noBrakes, { side: b.list.length > 1 ? <Starts boots={b} small /> : null }),
       card('dn', 'names', 'dns', ...(!n.adapter ? [w.noNet, w.g.names[1]] : faster ? [w.fastest(ns(best)[0]), mine && good(mine) ? w.dnsText(ms(mine), ms(best)) : w.dnsFine(ms(best))] : mine && good(mine) ? [w.fastNow, w.dnsFine(ms(mine))] : n.vpn ? [w.vpnOn, w.vpn] : [w.nobody, w.nobodyText])),
@@ -271,7 +271,7 @@ export function windowsView(r, t, ui) {
     groups: [
       G('switches', 'ads', { right: part(r.switches.filter((s) => s.group !== 'comfort' && s.on), r.switches.filter((s) => s.group !== 'comfort')), rows: switchRows, foot: <Again t={t} /> }),
       G('comfort', 'tune', { right: part(comfort.filter((s) => s.on), comfort), rows: comfort.map(sw), foot: <Again t={t} /> }),
-      G('squeeze', 'shrink', { pick: true, bytes: gain, right: gain ? null : ' ', rows: squeezeRows, act: { label: w.makeSmall, run: squeeze } }),
+      G('squeeze', 'shrink', { note: r.later ? w.later(num(r.later)) : undefined, pick: true, bytes: gain, right: gain ? null : ' ', rows: squeezeRows, act: { label: w.makeSmall, run: squeeze } }),
       G('space', 'layers', { pick: true, bytes: hiddenBytes, right: hiddenBytes ? null : ' ', rows: spaceRows, act: { label: w.free, run: free } }),
       G('boots', 'power', { quiet: true, right: now ? secs(now.desktop + now.quiet, w) : ' ', top: b.list.length ? <Starts boots={b} /> : b.state === 'locked' ? <div class="holdbox"><Glyph name="shieldok" tone="windows" size={44} /><p class="grow">{w.startsLocked}</p><button class="btn white small nodrag" onClick={admin}>{t.adminGo}</button></div> : null, rows: slow.length ? [{ id: 'h:slow', head: true, name: w.brakes, glyph: 'hourglass' }, ...slow] : [], none: b.list.length ? w.noBrakes : b.state === 'locked' ? ' ' : w.startsEmpty }),
       G('crashes', 'crash', { tall: true, right: num(broke), rows: crashRows, none: w.crashedNone }),

@@ -283,6 +283,15 @@ func (e *Engine) job(kind, module string) jobFunc {
 	}[kind+" "+module]
 }
 
+// keep stores what a scan has found, unless it was stopped in the meantime: a stop holds the same lock.
+func (e *Engine) keep(ctx context.Context, store func()) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if ctx.Err() == nil {
+		store()
+	}
+}
+
 // StopAll ends every job, for closing the window.
 func (e *Engine) StopAll() {
 	e.mu.Lock()

@@ -88,6 +88,7 @@ const windows = {
   menu: [['7-Zip', 'Igor Pavlov', ['files', 'folders']], ['WinRAR', 'win.rar GmbH', ['files', 'folders', 'drives']], ['VLC media player', 'VideoLAN', ['files', 'folders']], ['Visual Studio Code', 'Microsoft', ['files', 'folders', 'back']], ['Git', 'The Git Development Community', ['folders', 'back']], ['Dropbox', 'Dropbox, Inc.', ['files', 'folders']]].map(([name, maker, where], i) => ({ id: `m${i}`, name, maker, where, on: i !== 5 })).concat(['share', 'access', 'library', 'versions', 'cast'].map((known) => ({ id: known, name: '', where: known === 'library' ? ['folders'] : ['files', 'folders'], known, on: true }))),
   devices: [{ id: 'd1', name: '', class: '', code: 28, why: 'driver', search: 'https://www.catalog.update.microsoft.com/Search.aspx?q=PCI' }, { id: 'd2', name: 'Bluetooth Adapter', class: 'Bluetooth', code: 43, why: 'fault' }],
 };
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('slow')) { apps.updates = []; apps.unknown = true; windows.later = 7; }   // a PC that is too busy to answer
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('plain')) {   // without administrator rights
   windows.switches.forEach((s) => { s.locked = /search_web|telemetry|activity_feed|sharing|recall|click_to_do|ai_apps|widgets|edge_idle|long_paths/.test(s.id); });
   windows.space.forEach((h) => { h.locked = !h.fixed; });

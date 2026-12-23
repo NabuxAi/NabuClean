@@ -84,8 +84,9 @@ func spoken(s string) string {
 }
 
 // menuItems lists what programs have added to the menu of the right mouse button.
-func menuItems() []MenuItem {
+func menuItems(ctx context.Context) []MenuItem {
 	out := []MenuItem{}
+	end := lap("menu entries")
 	byID := map[string]int{}
 	add := func(id, where string, first func() (MenuItem, bool)) *MenuItem {
 		i, ok := byID[id]
@@ -140,6 +141,9 @@ func menuItems() []MenuItem {
 			if !classID.MatchString(class) {
 				continue
 			}
+			if ctx.Err() != nil {
+				return out
+			}
 			low := strings.ToLower(class)
 			add(low, place.where, func() (MenuItem, bool) {
 				m := MenuItem{class: class, On: !blocked[low], Known: menuOfWindows[low]}
@@ -169,6 +173,9 @@ func menuItems() []MenuItem {
 		}
 		// simple commands
 		for _, n := range classKeys(place.key + `\shell`) {
+			if ctx.Err() != nil {
+				return out
+			}
 			key := place.key + `\shell\` + n
 			picture := classText(key, "Icon")
 			file, _ := commandFile(classText(key+`\command`, ""))
@@ -193,7 +200,12 @@ func menuItems() []MenuItem {
 	}
 
 	// apps from the Store, which fill the short menu of Windows 11
+	end()
+	end = lap("menu store")
 	for _, p := range storePackages() {
+		if ctx.Err() != nil {
+			return out
+		}
 		key := packagesKey + `\` + p
 		root := regText(registry.CURRENT_USER, key, "PackageRootFolder")
 		if !filepath.IsAbs(root) {
@@ -216,11 +228,14 @@ func menuItems() []MenuItem {
 		}
 	}
 
+	end()
+	end = lap("menu icons")
+	defer func() { end() }()
 	var ask []string
 	for _, f := range files {
 		ask = append(ask, f)
 	}
-	all := faces(context.Background(), ask, 5*time.Second, func(string) {})
+	all := faces(ctx, ask, 5*time.Second, func(string) {})
 	for id, f := range files {
 		if i := byID[id]; i >= 0 && i < len(out) {
 			x := all[strings.ToLower(f)]

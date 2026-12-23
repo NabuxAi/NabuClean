@@ -2,6 +2,7 @@ package engine
 
 import (
 	"cmp"
+	"context"
 	"regexp"
 	"slices"
 	"strings"
@@ -97,7 +98,7 @@ func sortMenu(l []MenuItem) {
 func (e *Engine) setMenu(ids []string, on bool) ([]MenuItem, error) {
 	switching.Lock()
 	defer switching.Unlock()
-	l := menuItems()
+	l := menuItems(context.Background())
 	for _, id := range ids {
 		i := slices.IndexFunc(l, func(m MenuItem) bool { return m.ID == id })
 		if i < 0 {
@@ -111,7 +112,7 @@ func (e *Engine) setMenu(ids []string, on bool) ([]MenuItem, error) {
 		}
 	}
 	tellWindows()
-	return menuItems(), nil
+	return menuItems(context.Background()), nil
 }
 
 const (

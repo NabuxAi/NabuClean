@@ -54,38 +54,61 @@ func worthSqueezing(x entry) bool {
 var (
 	leastProgram = int64(300 << 20) // smaller programs are not worth a row
 	leastGain    = int64(100 << 20)
+	squeezeTime  = 90 * time.Second // what has not been looked at by then waits for the next time
 )
 
 type candidate struct {
 	name, path, picture string
 	game                bool
+	size                int64 // as far as its installer told
 }
 
 var squeezeCandidates = programFolders // the tests bring their own
 
-// squeezeList finds the programs and games it is worth it for.
-func (e *Engine) squeezeList(ctx context.Context, r *reporter) []Squeezable {
-	out := []Squeezable{}
+// squeezeList finds the programs and games it is worth it for, the big ones first. later is the number of those it did
+// not get to.
+func (e *Engine) squeezeList(ctx context.Context, r *reporter) (out []Squeezable, later int) {
+	out = []Squeezable{}
 	if !squeezeWorks(e.dir) {
-		return out
+		return out, 0
 	}
+	ctx, cancel := context.WithTimeout(ctx, squeezeTime)
+	defer cancel()
 	was := map[string]squeezed{}
 	e.load("squeezed.json", &was)
 	list := outermostLast(squeezeCandidates())
+	first := func(c candidate) int64 {
+		if _, ours := was[strings.ToLower(c.path)]; ours {
+			return 1 << 62
+		} else if c.size == 0 { // nobody told, so it may be a big one
+			return 1 << 30
+		}
+		return c.size
+	}
+	slices.SortStableFunc(list, func(a, b candidate) int { return cmp.Compare(first(b), first(a)) })
 	busy := runningFolders()
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	gate := make(chan struct{}, 4)
 	for _, c := range list {
+		if gate <- struct{}{}; ctx.Err() != nil {
+			<-gate
+			mu.Lock()
+			later++
+			mu.Unlock()
+			continue
+		}
 		wg.Add(1)
 		go func() {
-			defer wg.Done()
-			select {
-			case gate <- struct{}{}:
-			case <-ctx.Done():
-				return
-			}
-			defer func() { <-gate }()
+			defer func() {
+				if ctx.Err() != nil {
+					mu.Lock()
+					later++
+					mu.Unlock()
+				}
+				<-gate
+				wg.Done()
+			}()
 			r.on(c.path)
 			key := strings.ToLower(c.path)
 			old, ours := was[key]
@@ -94,7 +117,7 @@ func (e *Engine) squeezeList(ctx context.Context, r *reporter) []Squeezable {
 			if s.Size = total; !fits || ctx.Err() != nil || (total < leastProgram && !ours) {
 				return
 			}
-			small := smallAlready(files)
+			small := smallAlready(ctx, files, ours)
 			switch {
 			case ours && small > old.Saved/4:
 				s.Done, s.Bytes = true, small
@@ -104,6 +127,9 @@ func (e *Engine) squeezeList(ctx context.Context, r *reporter) []Squeezable {
 				if s.Bytes = int64(float64(sumFull(files)) * (1 - squeezeRatio(ctx, files))); s.Bytes < leastGain || s.Bytes < total/12 {
 					return
 				}
+			}
+			if ctx.Err() != nil {
+				return
 			}
 			s.Icon = pictureOf(c)
 			mu.Lock()
@@ -115,7 +141,7 @@ func (e *Engine) squeezeList(ctx context.Context, r *reporter) []Squeezable {
 	slices.SortFunc(out, func(a, b Squeezable) int {
 		return cmp.Or(compareBool(a.Done, b.Done), cmp.Compare(b.Bytes, a.Bytes), cmp.Compare(a.ID, b.ID))
 	})
-	return out
+	return out, later
 }
 
 // outermostLast leaves out folders that hold other programs, such as the one of a shop with all its games.
@@ -170,9 +196,13 @@ func sumFull(l []entry) (n int64) {
 	return n
 }
 
-// smallAlready tells how much the biggest files take less than their length.
-func smallAlready(files []entry) (n int64) {
-	for _, x := range files[:min(len(files), 400)] {
+// smallAlready tells how much the biggest files take less than their length. When none of the first ones does, the
+// rest is only looked at if it has to be exact.
+func smallAlready(ctx context.Context, files []entry, exact bool) (n int64) {
+	for i, x := range files[:min(len(files), 400)] {
+		if ctx.Err() != nil || (i == 32 && n == 0 && !exact) {
+			break
+		}
 		n += max(0, x.full-realSize(x.path))
 	}
 	return n
@@ -237,8 +267,11 @@ func (e *Engine) squeeze(ctx context.Context, r *reporter, id string, small bool
 	}
 	key := strings.ToLower(s.Path)
 	files, _, _ := squeezeFiles(ctx, s.Path)
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
 	if !small {
-		if need := smallAlready(files); freeOn(s.Path) >= 0 && freeOn(s.Path) < need+need/4+1<<30 {
+		if need := smallAlready(ctx, files, true); freeOn(s.Path) >= 0 && freeOn(s.Path) < need+need/4+1<<30 {
 			return 0, errRoom
 		}
 	}
@@ -291,7 +324,7 @@ feed:
 	}
 	close(work)
 	wg.Wait()
-	left := smallAlready(files)
+	left := smallAlready(context.WithoutCancel(ctx), files, true) // also after a stop: the way back hangs on it
 	if small && left > 0 {
 		w := was[key]
 		w.Saved = left

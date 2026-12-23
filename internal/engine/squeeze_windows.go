@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"unsafe"
 
@@ -98,6 +99,7 @@ var (
 	steamFolder = regexp.MustCompile(`"path"\s+"([^"]+)"`)
 	steamName   = regexp.MustCompile(`"name"\s+"([^"]+)"`)
 	steamDir    = regexp.MustCompile(`"installdir"\s+"([^"]+)"`)
+	steamSize   = regexp.MustCompile(`"SizeOnDisk"\s+"(\d+)"`)
 )
 
 // programFolders lists programs with a folder of their own, and the games of Steam and Epic.
@@ -132,7 +134,11 @@ func programFolders() []candidate {
 				}
 				n, d := steamName.FindSubmatch(b), steamDir.FindSubmatch(b)
 				if n != nil && d != nil && !strings.ContainsAny(string(d[1]), `\/:`) {
-					add(candidate{name: string(n[1]), path: filepath.Join(lib, `steamapps\common`, string(d[1])), game: true})
+					c := candidate{name: string(n[1]), path: filepath.Join(lib, `steamapps\common`, string(d[1])), game: true}
+					if s := steamSize.FindSubmatch(b); s != nil {
+						c.size, _ = strconv.ParseInt(string(s[1]), 10, 64)
+					}
+					add(c)
 				}
 			}
 		}
@@ -146,7 +152,7 @@ func programFolders() []candidate {
 	}
 	for _, p := range programs() {
 		if p.Path != "" {
-			add(candidate{name: p.Name, path: p.Path, picture: p.picture})
+			add(candidate{name: p.Name, path: p.Path, picture: p.picture, size: p.Bytes})
 		}
 	}
 	return l

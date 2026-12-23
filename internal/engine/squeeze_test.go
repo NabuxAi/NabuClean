@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"errors"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -69,9 +70,9 @@ func TestSqueeze(t *testing.T) {
 	defer func() { leastProgram, leastGain, squeezeCandidates = oldP, oldG, programFolders }()
 	scan := func() Squeezable {
 		t.Helper()
-		l := p.e.squeezeList(ctx, r)
-		if len(l) != 1 || l[0].Name != "Racer" {
-			t.Fatalf("list %+v", l)
+		l, later := p.e.squeezeList(ctx, r)
+		if len(l) != 1 || l[0].Name != "Racer" || later != 0 {
+			t.Fatalf("list %+v, later %d", l, later)
 		}
 		p.e.squeezable = map[string]Squeezable{l[0].ID: l[0]}
 		return l[0]
@@ -93,14 +94,29 @@ func TestSqueeze(t *testing.T) {
 	if s = scan(); s.Done {
 		t.Errorf("back %+v", s)
 	}
+	// a slow PC: what cannot be looked at in time waits for the next look
+	oldT := squeezeTime
+	squeezeTime = 0
+	if l, later := p.e.squeezeList(ctx, r); len(l) != 0 || later != 3 {
+		t.Errorf("without time %+v, later %d", l, later)
+	}
+	squeezeTime = oldT
 	was := map[string]squeezed{}
 	if p.e.load("squeezed.json", &was); len(was) != 0 {
 		t.Errorf("still written down: %+v", was)
 	}
 	stopped, stop := context.WithCancel(ctx)
 	stop()
-	if _, err := p.e.squeeze(stopped, r, s.ID, true); err != nil && !strings.Contains(err.Error(), "smaller") {
+	if _, err := p.e.squeeze(stopped, r, s.ID, true); !errors.Is(err, context.Canceled) {
 		t.Error("stopped:", err)
+	}
+	// a stop while a program is unpacked must not lose the way back
+	if _, err := p.e.squeeze(ctx, r, s.ID, true); err != nil {
+		t.Error(err)
+	}
+	_, _ = p.e.squeeze(stopped, r, s.ID, false)
+	if s = scan(); !s.Done {
+		t.Errorf("after a stop %+v", s)
 	}
 	if _, err := p.e.squeeze(ctx, r, "zip:"+strings.ToLower(filepath.Dir(exe))+"x", true); err == nil {
 		t.Error("an unknown program")

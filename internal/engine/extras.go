@@ -11,6 +11,7 @@ import (
 type Extras struct {
 	Switches []Switch     `json:"switches"`
 	Squeeze  []Squeezable `json:"squeeze"`
+	Later    int          `json:"later"` // so many programs were not looked at this time
 	Space    []Hidden     `json:"space"`
 	Names    NameServers  `json:"names"`
 	Boots    Boots        `json:"boots"`
@@ -31,10 +32,10 @@ func (e *Engine) scanWindows(ctx context.Context, r *reporter, _ jobArgs) (any, 
 		{"names", 0.2, func() { x.Names = e.nameServers(ctx) }},
 		{"boots", 0.08, func() { x.Boots = boots(ctx, r) }},
 		{"crashes", 0.08, func() { x.Crashes = crashes(ctx, r) }},
-		{"menu", 0.08, func() { x.Menu = menuItems() }},
+		{"menu", 0.08, func() { x.Menu = menuItems(ctx) }},
 		{"devices", 0.04, func() { x.Devices = brokenDevices() }},
 		{"space", 0.15, func() { x.Space = e.hiddenSpace(ctx, r) }},
-		{"squeeze", 0.35, func() { x.Squeeze = e.squeezeList(ctx, r) }},
+		{"squeeze", 0.35, func() { x.Squeeze, x.Later = e.squeezeList(ctx, r) }},
 	}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -67,9 +68,7 @@ func (e *Engine) scanWindows(ctx context.Context, r *reporter, _ jobArgs) (any, 
 			x.Bytes += s.Bytes
 		}
 	}
-	e.mu.Lock()
-	e.hidden, e.squeezable = hidden, squeezable
-	e.mu.Unlock()
+	e.keep(ctx, func() { e.hidden, e.squeezable = hidden, squeezable })
 	return x, nil
 }
 

@@ -7,6 +7,12 @@ func (e *Engine) WantsSolid() bool {
 	return e.settings.Opaque
 }
 
+// Trial is one try of the self-test.
+type Trial struct {
+	Name string
+	Do   func() string
+}
+
 // Digest shortens the result of a scan to its numbers, for the self-test. No paths of personal files, no pictures.
 func Digest(r any) any {
 	switch x := r.(type) {
@@ -38,11 +44,11 @@ func Digest(r any) any {
 				icons++
 			}
 		}
-		return map[string]any{"apps": len(x.Apps), "icons": icons, "updates": len(x.Updates)}
+		return map[string]any{"apps": len(x.Apps), "icons": icons, "updates": len(x.Updates), "unknown": x.Unknown}
 	case Clutter:
 		return map[string]any{"bytes": x.Bytes, "duplicates": x.DupCount, "sets": len(x.Dups), "large": len(x.Large), "downloads": len(x.Downloads)}
 	case Extras:
-		m := map[string]any{"bytes": x.Bytes, "switches": x.Switches, "names": x.Names, "boots": x.Boots, "devices": x.Devices}
+		m := map[string]any{"bytes": x.Bytes, "later": x.Later, "switches": x.Switches, "names": x.Names, "boots": x.Boots, "devices": x.Devices}
 		for i := range x.Boots.Slow {
 			x.Boots.Slow[i].Icon, x.Boots.Slow[i].Path = "", ""
 		}

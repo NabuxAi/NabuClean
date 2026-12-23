@@ -280,11 +280,11 @@ func hibernation(context.Context, *reporter, bool) error           { return nil 
 func (e *Engine) hiddenSpace(context.Context, *reporter) []Hidden { return []Hidden{} }
 
 // Trials belongs to the self-test in Windows.
-func Trials(string) map[string]string { return nil }
+func Trials(string) []Trial { return nil }
 
-func brokenDevices() []Device { return []Device{} }
-func menuItems() []MenuItem   { return []MenuItem{} }
-func regTidy(bool, string)    {}
+func brokenDevices() []Device              { return []Device{} }
+func menuItems(context.Context) []MenuItem { return []MenuItem{} }
+func regTidy(bool, string)                 {}
 
 func windowsBuild() int { return 26300 }
 func tellWindows()      {}

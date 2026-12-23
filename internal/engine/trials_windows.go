@@ -9,28 +9,34 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Trials tries on files of our own, and only by reading, whether this Windows does what the program expects of it. It is
-// a part of the self-test.
-func Trials(dir string) map[string]string {
+// Trials are tries on files of our own, and otherwise only by reading, whether this Windows does what the program expects
+// of it. They are a part of the self-test.
+func Trials(dir string) []Trial {
 	_ = os.MkdirAll(dir, 0o700)
-	out := map[string]string{}
-	say := func(name string, err error) {
-		if out[name] = "ok"; err != nil {
-			out[name] = err.Error()
-		}
+	say := func(name string, do func() error) Trial {
+		return Trial{name, func() string {
+			if err := do(); err != nil {
+				return err.Error()
+			}
+			return "ok"
+		}}
 	}
-	say("squeeze", trySqueeze(filepath.Join(dir, "try.bin")))
-	say("disk", tryDisk(filepath.Join(dir, "try.vhdx")))
-	say("names", tryNames())
-	e := New(dir, func(Event) {})
-	h, err := e.holders(filepath.Join(env("LOCALAPPDATA"), `Microsoft\Windows\Explorer`))
-	if say("holders", err); err == nil {
-		out["holders"] = ""
-		for _, x := range h.Holders {
-			out["holders"] += x.Name + "; "
-		}
+	return []Trial{
+		say("squeeze", func() error { return trySqueeze(filepath.Join(dir, "try.bin")) }),
+		say("disk", func() error { return tryDisk(filepath.Join(dir, "try.vhdx")) }),
+		say("names", tryNames),
+		{"holders", func() string {
+			h, err := New(dir, func(Event) {}).holders(filepath.Join(env("LOCALAPPDATA"), `Microsoft\Windows\Explorer`))
+			if err != nil {
+				return err.Error()
+			}
+			out := ""
+			for _, x := range h.Holders {
+				out += x.Name + "; "
+			}
+			return out
+		}},
 	}
-	return out
 }
 
 // tryDisk makes a small disk, gives its empty parts back and takes it away again.

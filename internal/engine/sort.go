@@ -191,9 +191,7 @@ func (e *Engine) scanSort(ctx context.Context, r *reporter, a jobArgs) (any, err
 		}
 		return a.Name+a.Kind < b.Name+b.Kind
 	})
-	e.mu.Lock()
-	e.sorting = idx
-	e.mu.Unlock()
+	e.keep(ctx, func() { e.sorting = idx })
 	return res, nil
 }
 
