@@ -179,6 +179,8 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		return e.setStartup(a.ID, a.Enabled)
 	case "Holders":
 		return e.holders(a.Path)
+	case "Menu":
+		return e.setMenu(a.IDs, a.Enabled)
 	case "Names":
 		return e.setNames(context.Background(), a.ID)
 	case "Switch":

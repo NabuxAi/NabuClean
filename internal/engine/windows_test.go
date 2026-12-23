@@ -41,7 +41,9 @@ func TestMain(m *testing.M) {
 }
 
 // onWine: the tests also run in a copy of Windows that does not know everything the real one does.
-func onWine() bool { return windows.NewLazySystemDLL("ntdll.dll").NewProc("wine_get_version").Find() == nil }
+func onWine() bool {
+	return windows.NewLazySystemDLL("ntdll.dll").NewProc("wine_get_version").Find() == nil
+}
 
 // holdOpen lets another program open the file until the answer is called.
 func holdOpen(t *testing.T, path string) func() {
@@ -382,4 +384,48 @@ func TestAdapter(t *testing.T) {
 	if ok && (a.guid == "" || a.name == "") {
 		t.Error("a network card without a name")
 	}
+}
+
+// prepareMenu writes programs into the user's part of the registry and takes them out again.
+func prepareMenu(t *testing.T, p *pc) bool {
+	t.Helper()
+	exe, dll := p.put("Program Files/Editor/editor.exe", 5000), p.put("Program Files/Zipper/ext.dll", 5000)
+	p.put("Program Files/Zipper/zipper.exe", 9000)
+	const class = "{44444444-7844-4DC4-B2B1-901F640F5155}"
+	set := func(key, name, v string) {
+		if err := regWrite(true, key, name, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := classesKey
+	set(c+`CLSID\`+class+`\InprocServer32`, "", dll)
+	set(c+`*\shellex\ContextMenuHandlers\Zipper`, "", class)
+	set(c+`Directory\shellex\ContextMenuHandlers\`+class, "", "")
+	for _, k := range []string{`*`, `Directory`, `Directory\Background`} {
+		set(c+k+`\shell\NcEditor`, "", "Open with &Editor")
+		set(c+k+`\shell\NcEditor\command`, "", `"`+exe+`" "%1"`)
+	}
+	set(c+`Directory\shell\NcSeldom`, "", "Seldom")
+	set(c+`Directory\shell\NcSeldom`, "Extended", "")
+	set(c+`Directory\shell\NcSeldom\command`, "", exe)
+	set(c+`Directory\shell\NcNotepad`, "", "Notepad of Windows")
+	set(c+`Directory\shell\NcNotepad\command`, "", p.put("Windows/notepad.exe", 10))
+	pkg := packagesKey + `\Nc.Terminal_1.0.0.0_x64__abc`
+	if err := os.WriteFile(p.put("Apps/Terminal/AppxManifest.xml", 1), []byte(terminalManifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	set(pkg, "PackageRootFolder", p.path("Apps/Terminal"))
+	set(pkg, "DisplayName", "Terminal")
+	t.Cleanup(func() {
+		for _, k := range []string{c + `CLSID\` + class + `\InprocServer32`, c + `CLSID\` + class, c + `*\shellex\ContextMenuHandlers\Zipper`, c + `Directory\shellex\ContextMenuHandlers\` + class, pkg,
+			c + `*\shell\NcEditor\command`, c + `*\shell\NcEditor`, c + `Directory\shell\NcEditor\command`, c + `Directory\shell\NcEditor`, c + `Directory\Background\shell\NcEditor\command`, c + `Directory\Background\shell\NcEditor`,
+			c + `Directory\shell\NcSeldom\command`, c + `Directory\shell\NcSeldom`, c + `Directory\shell\NcNotepad\command`, c + `Directory\shell\NcNotepad`} {
+			up, last := filepath.Split(k)
+			if x, err := registry.OpenKey(registry.CURRENT_USER, strings.TrimSuffix(up, `\`), registry.ENUMERATE_SUB_KEYS); err == nil {
+				_ = registry.DeleteKey(x, last)
+				x.Close()
+			}
+		}
+	})
+	return true
 }

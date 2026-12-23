@@ -233,6 +233,10 @@ func heldBySomebody(files, dirs []string) ([]Holder, map[string][]uint32, error)
 	return l, parts, nil
 }
 
+func brokenDevices() []Device { return []Device{} }
+func menuItems() []MenuItem   { return []MenuItem{} }
+func regTidy(bool, string)    {}
+
 func windowsBuild() int { return 26300 }
 func tellWindows()      {}
 func copilotGone() bool { return !regHas(true, "copilot") }

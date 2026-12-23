@@ -11,3 +11,5 @@ func holdOpen(_ *testing.T, path string) func() {
 	testHeld[path] = "Writer"
 	return func() { delete(testHeld, path) }
 }
+
+func prepareMenu(*testing.T, *pc) bool { return false }

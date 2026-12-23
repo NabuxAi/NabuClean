@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -270,7 +271,11 @@ func reveal(p string) error {
 }
 
 func openSettings(uri string) error {
-	if !strings.HasPrefix(uri, "ms-settings:") && !strings.HasPrefix(uri, "windowsdefender:") && !strings.HasPrefix(uri, "ms-windows-store://pdp/") {
+	own := map[string][2]string{"nabuclean:devices": {"mmc.exe", "devmgmt.msc"}, "nabuclean:protection": {"SystemPropertiesProtection.exe", ""}}
+	if t, ok := own[uri]; ok {
+		return windows.ShellExecute(0, u16("open"), u16(system32(t[0])), u16(t[1]), nil, windows.SW_SHOWNORMAL)
+	}
+	if !slices.ContainsFunc([]string{"ms-settings:", "windowsdefender:", "ms-windows-store://pdp/", driverCatalogue}, func(p string) bool { return strings.HasPrefix(uri, p) }) {
 		return errors.New("not a settings page")
 	}
 	return windows.ShellExecute(0, u16("open"), u16(uri), nil, nil, windows.SW_SHOWNORMAL)
