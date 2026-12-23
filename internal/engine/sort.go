@@ -58,19 +58,36 @@ const (
 	sortBatch = 150  // names in one question
 )
 
-func (e *Engine) scanSort(ctx context.Context, r *reporter, a jobArgs) (any, error) {
-	dir := filepath.Clean(a.Path)
-	if err := e.movable(dir); err != nil {
-		return nil, err
+// Place is one of the user's folders in which loose files gather.
+type Place struct {
+	ID    string `json:"id"`
+	Path  string `json:"path"`
+	Files int    `json:"files"`
+}
+
+func (e *Engine) places() []Place {
+	l := []Place{}
+	for _, id := range []string{"downloads", "desktop", "documents"} {
+		p := userFolder(id)
+		if p == "" || e.movable(p) != nil {
+			continue
+		}
+		if files, _, err := e.loose(p); err == nil {
+			l = append(l, Place{id, p, len(files)})
+		}
 	}
+	return l
+}
+
+// loose lists the files of a folder that may be sorted, and the names of the folders that are there.
+func (e *Engine) loose(dir string) (files []entry, have []string, err error) {
 	list, err := readDir(dir)
 	if err != nil {
-		return nil, placeError("missing")
+		return nil, nil, placeError("missing")
 	}
 	if !protected(dir) && standsTogether(dir, list, 3) {
-		return nil, placeError("project")
+		return nil, nil, placeError("project")
 	}
-	res := Sorting{Path: dir, Way: "kind", Folders: []SortFolder{}, Rest: []FileRef{}}
 	half := map[string]bool{}
 	for _, x := range list { // "film.mkv" belongs to "film.mkv.aria2" and is not finished
 		n := strings.ToLower(x.name)
@@ -80,8 +97,6 @@ func (e *Engine) scanSort(ctx context.Context, r *reporter, a jobArgs) (any, err
 			}
 		}
 	}
-	var files []entry
-	var have []string
 	for _, x := range list {
 		switch {
 		case x.dir && !x.link && !x.sys && !strings.HasPrefix(x.name, ".") && !strings.HasPrefix(x.name, "$"):
@@ -91,6 +106,19 @@ func (e *Engine) scanSort(ctx context.Context, r *reporter, a jobArgs) (any, err
 			files = append(files, x)
 		}
 	}
+	return files, have, nil
+}
+
+func (e *Engine) scanSort(ctx context.Context, r *reporter, a jobArgs) (any, error) {
+	dir := filepath.Clean(a.Path)
+	if err := e.movable(dir); err != nil {
+		return nil, err
+	}
+	files, have, err := e.loose(dir)
+	if err != nil {
+		return nil, err
+	}
+	res := Sorting{Path: dir, Way: "kind", Folders: []SortFolder{}, Rest: []FileRef{}}
 	sort.Slice(files, func(i, k int) bool { return files[i].mtime.After(files[k].mtime) })
 	if len(files) > sortMost {
 		files = files[:sortMost]

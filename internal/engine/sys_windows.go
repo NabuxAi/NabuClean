@@ -129,6 +129,10 @@ var userFolders = sync.OnceValue(func() []string {
 
 func downloadsFolder() string { return known(windows.FOLDERID_Downloads) }
 
+var userFolder = func(id string) string {
+	return known(map[string]*windows.KNOWNFOLDERID{"downloads": windows.FOLDERID_Downloads, "desktop": windows.FOLDERID_Desktop, "documents": windows.FOLDERID_Documents}[id])
+}
+
 // ownWindow is our own window when it is in front, so that questions from Windows appear over it.
 func ownWindow() uintptr {
 	h := windows.GetForegroundWindow()

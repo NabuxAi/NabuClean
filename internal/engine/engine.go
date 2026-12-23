@@ -164,6 +164,8 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		return struct{}{}, nil
 	case "Activity":
 		return e.activity(), nil
+	case "Places":
+		return e.places(), nil
 	case "LensOpen":
 		return e.lensOpen(a.Path)
 	case "Reveal":

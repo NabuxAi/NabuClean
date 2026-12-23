@@ -32,6 +32,8 @@ type DupSet struct {
 type Clutter struct {
 	Bytes     int64     `json:"bytes"`
 	DupCount  int       `json:"dupCount"`
+	Folders   []DupDir  `json:"folders"` // whole folders; their files are not in Dups again
+	Alike     []Alike   `json:"alike"`
 	Dups      []DupSet  `json:"dups"`
 	Large     []FileRef `json:"large"`
 	Downloads []FileRef `json:"downloads"`
@@ -41,7 +43,8 @@ type Clutter struct {
 type clutterIndex struct {
 	allowed map[string]bool
 	sets    []DupSet
-	hashes  map[string][32]byte
+	dirs    []DupDir
+	known   map[string]seen
 }
 
 const (
@@ -88,45 +91,57 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 	extra := append([]string(nil), e.settings.Roots...)
 	e.mu.Unlock()
 	roots := e.clutterRoots(extra)
-	res := Clutter{Dups: []DupSet{}, Large: []FileRef{}, Downloads: []FileRef{}, Roots: roots}
+	res := Clutter{Folders: []DupDir{}, Alike: []Alike{}, Dups: []DupSet{}, Large: []FileRef{}, Downloads: []FileRef{}, Roots: roots}
 	downloads := downloadsFolder()
 
-	type file struct {
-		entry
-		dups bool
-	}
+	type file struct{ entry }
 	var mu sync.Mutex
 	bySize := map[int64][]file{}
 	var large, down []file
 	now := clock()
-	var seen int64
-	walk(ctx, roots, 6, func(x entry) bool {
-		if x.dir {
-			return !x.link && !x.sys && !noDups[strings.ToLower(x.name)] && !e.excluded(x.path)
+	var count int64
+	// The files of a project or a program only work together: a copy in there is not one too many.
+	tied := map[string]bool{}
+	walkDirs(ctx, roots, 6, func(dir string, list []entry, err error) []string {
+		if err != nil {
+			return nil
 		}
-		if x.link || x.cloud || x.sys {
-			return false
-		}
+		tie := !protected(dir) && standsTogether(dir, list, 3)
 		mu.Lock()
 		defer mu.Unlock()
-		seen++
-		if seen%60 == 1 {
-			r.on(x.path)
-			r.at(0.35 * float64(seen) / float64(seen+20000))
+		if tie || tied[filepath.Dir(dir)] {
+			tied[dir] = true
 		}
-		f := file{entry: x}
-		if x.size >= dupMin {
-			bySize[x.size] = append(bySize[x.size], f)
+		var more []string
+		for _, x := range list {
+			if x.link || x.cloud || x.sys {
+				continue
+			}
+			if x.dir {
+				if !noDups[strings.ToLower(x.name)] && !e.excluded(x.path) {
+					more = append(more, x.path)
+				}
+				continue
+			}
+			count++
+			if count%60 == 1 {
+				r.on(x.path)
+				r.at(0.35 * float64(count) / float64(count+20000))
+			}
+			f := file{entry: x}
+			if x.size >= dupMin {
+				bySize[x.size] = append(bySize[x.size], f)
+			}
+			age := now.Sub(x.mtime)
+			if x.size >= hugeMin || (x.size >= largeMin && age > 90*day) {
+				large = append(large, f)
+			}
+			if downloads != "" && within(x.path, downloads) && age > 14*day && installers.MatchString(x.name) {
+				down = append(down, f)
+			}
 		}
-		age := now.Sub(x.mtime)
-		if x.size >= hugeMin || (x.size >= largeMin && age > 90*day) {
-			large = append(large, f)
-		}
-		if downloads != "" && within(x.path, downloads) && age > 14*day && installers.MatchString(x.name) {
-			down = append(down, f)
-		}
-		return false
-	}, nil)
+		return more
+	})
 	if ctx.Err() != nil {
 		return nil, nil
 	}
@@ -146,7 +161,7 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 		}
 	}
 	sort.Slice(groups, func(i, k int) bool { return groups[i].size > groups[k].size })
-	idx := &clutterIndex{allowed: map[string]bool{}, hashes: map[string][32]byte{}}
+	idx := &clutterIndex{allowed: map[string]bool{}, known: map[string]seen{}}
 	var second []group
 	for _, g := range groups {
 		if ctx.Err() != nil {
@@ -183,11 +198,11 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 				return nil, nil
 			}
 			r.on(f.path)
-			h, err := content(ctx, f.path, func(n int64) { did += n; r.at(0.6 + 0.4*float64(did)/float64(work+1)) })
+			h, err := content(ctx, f.path, func(n int64) { did += n; r.at(0.6 + 0.33*float64(did)/float64(work+1)) })
 			if err != nil {
 				continue
 			}
-			idx.hashes[f.path] = h
+			idx.known[f.path] = seen{h, f.full, f.mtime}
 			by[h] = append(by[h], f)
 		}
 		for h, l := range by {
@@ -208,25 +223,65 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 			d := DupSet{ID: hexID(h), Size: g.size}
 			for _, f := range l {
 				d.Files = append(d.Files, FileRef{Path: f.path, MTime: f.mtime.Unix()})
-				idx.allowed[f.path] = true
 			}
-			res.Dups = append(res.Dups, d)
-			res.DupCount += len(l) - 1
+			idx.sets = append(idx.sets, d)
 		}
 	}
-	sort.Slice(res.Dups, func(i, k int) bool {
-		a, b := res.Dups[i], res.Dups[k]
-		return a.Size*int64(len(a.Files)-1) > b.Size*int64(len(b.Files)-1)
-	})
+	bySaving := func(l []DupSet) {
+		sort.Slice(l, func(i, k int) bool {
+			if a, b := l[i].Size*int64(len(l[i].Files)-1), l[k].Size*int64(len(l[k].Files)-1); a != b {
+				return a > b
+			}
+			return l[i].Files[0].Path < l[k].Files[0].Path
+		})
+	}
+	bySaving(idx.sets)
+	if res.Folders, res.Alike = e.dupFolders(ctx, r, idx.sets, idx.known, func(d string) bool { return tied[d] }); ctx.Err() != nil {
+		return nil, nil
+	}
+	idx.dirs = res.Folders
+	union := map[string]int64{}
+	inCopy := func(p string) bool {
+		for _, d := range res.Folders {
+			for _, f := range d.Folders[1:] {
+				if within(p, f.Path) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, d := range res.Folders {
+		for i, f := range d.Folders {
+			idx.allowed[f.Path] = true
+			if i > 0 && !inCopy(filepath.Dir(f.Path)) {
+				union[f.Path] = d.Bytes
+				res.DupCount += d.Files
+			}
+		}
+	}
+	for _, d := range idx.sets {
+		s := DupSet{ID: d.ID, Size: d.Size}
+		for _, f := range d.Files {
+			if !tied[filepath.Dir(f.Path)] && !inCopy(f.Path) {
+				s.Files = append(s.Files, f)
+			}
+		}
+		if len(s.Files) < 2 {
+			continue
+		}
+		for i, f := range s.Files {
+			idx.allowed[f.Path] = true
+			if i > 0 {
+				union[f.Path] = d.Size
+				res.DupCount++
+			}
+		}
+		res.Dups = append(res.Dups, s)
+	}
+	bySaving(res.Dups)
 	if len(res.Dups) > 4000 {
 		res.Dups = res.Dups[:4000]
-	}
-	idx.sets = res.Dups
-	union := map[string]int64{}
-	for _, d := range res.Dups {
-		for _, f := range d.Files[1:] {
-			union[f.Path] = d.Size
-		}
 	}
 	list := func(l []file, n int) []FileRef {
 		sort.Slice(l, func(i, k int) bool { return l[i].size > l[k].size })
@@ -237,7 +292,9 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 		for _, f := range l {
 			out = append(out, FileRef{Path: f.path, Bytes: f.size, MTime: f.mtime.Unix()})
 			idx.allowed[f.path] = true
-			union[f.path] = f.size
+			if !inCopy(f.path) {
+				union[f.path] = f.size
+			}
 		}
 		return out
 	}
@@ -321,10 +378,35 @@ func (e *Engine) runClutter(ctx context.Context, r *reporter, a jobArgs) (any, e
 		return nil, errors.New("scan first")
 	}
 	want := map[string]bool{}
+	dirOf := map[string]*DupDir{}
+	for i := range idx.dirs {
+		for _, f := range idx.dirs[i].Folders {
+			dirOf[f.Path] = &idx.dirs[i]
+		}
+	}
+	var folders, files []string
 	for _, p := range a.Trash {
 		if idx.allowed[p] && !e.touchesExcluded(p) && !protected(p) {
 			want[p] = true
 		}
+		if dirOf[p] != nil {
+			folders = append(folders, p)
+		} else {
+			files = append(files, p)
+		}
+	}
+	// whole folders go first and the outer ones before the inner ones, so that what they are compared with is still complete
+	sort.SliceStable(folders, func(i, k int) bool { return len(folders[i]) < len(folders[k]) })
+	leaving := func(p string) bool { // it goes itself, or with a folder around it
+		if want[p] {
+			return true
+		}
+		for _, f := range folders {
+			if want[f] && within(p, f) {
+				return true
+			}
+		}
+		return false
 	}
 	setOf := map[string]*DupSet{}
 	for i := range idx.sets {
@@ -333,12 +415,21 @@ func (e *Engine) runClutter(ctx context.Context, r *reporter, a jobArgs) (any, e
 		}
 	}
 	safe := func(p string) bool {
+		if d := dirOf[p]; d != nil {
+			here := folderOf(ctx, p)
+			for _, f := range d.Folders {
+				if f.Path != p && !leaving(f.Path) && here.equal(ctx, folderOf(ctx, f.Path), idx.known) {
+					return true
+				}
+			}
+			return false
+		}
 		d := setOf[p]
 		if d == nil {
 			return true
 		}
 		for _, f := range d.Files {
-			if f.Path == p || want[f.Path] {
+			if f.Path == p || leaving(f.Path) {
 				continue
 			}
 			in, err := os.Lstat(f.Path)
@@ -348,13 +439,13 @@ func (e *Engine) runClutter(ctx context.Context, r *reporter, a jobArgs) (any, e
 			if in.ModTime().Unix() == f.MTime {
 				return true
 			}
-			if h, err := content(ctx, f.Path, func(int64) {}); err == nil && h == idx.hashes[f.Path] {
+			if h, err := content(ctx, f.Path, func(int64) {}); err == nil && h == idx.known[f.Path].hash {
 				return true
 			}
 		}
 		return false
 	}
-	return e.trash(ctx, r, a.Trash, func(p string) bool { return want[p] && safe(p) }, nil), nil
+	return e.trash(ctx, r, append(folders, files...), func(p string) bool { return want[p] && safe(p) }, nil), nil
 }
 
 // trash moves files and folders to the Recycle Bin, one after the other so that every result is known.

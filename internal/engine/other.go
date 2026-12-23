@@ -26,7 +26,11 @@ func iconOf(string) string    { return "" }
 func appIcon(string) string   { return "" }
 func downloadsFolder() string { return dirOf("USERPROFILE", "Downloads") }
 
-// a variable, as on Windows: the tests put their own folders here
+// variables, as on Windows: the tests put their own folders here
+var userFolder = func(id string) string {
+	return map[string]string{"downloads": downloadsFolder(), "desktop": dirOf("USERPROFILE", "Desktop"), "documents": dirOf("USERPROFILE", "Documents")}[id]
+}
+
 var userFolders = func() []string {
 	var l []string
 	for _, n := range []string{"Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music"} {

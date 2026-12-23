@@ -16,6 +16,8 @@ type Settings struct {
 
 	Stats    *bool `json:"stats,omitempty"`    // may tell what kind of PC this is; nil: not asked yet
 	NoUpdate bool  `json:"noUpdate,omitempty"` // new versions only when asked for
+
+	SortWay string `json:"sortWay,omitempty"` // ai: names of files may go to our server; kind: by type, without internet
 }
 
 func (s *Settings) tidy() {
@@ -39,6 +41,9 @@ func (s *Settings) tidy() {
 	s.Roots, s.Exclude = clean(s.Roots), clean(s.Exclude)
 	if s.Lang != "en" && s.Lang != "fa" {
 		s.Lang = ""
+	}
+	if s.SortWay != "ai" && s.SortWay != "kind" {
+		s.SortWay = ""
 	}
 }
 

@@ -481,3 +481,44 @@ func TestJournals(t *testing.T) {
 		}
 	}
 }
+
+func TestPlaces(t *testing.T) {
+	p := newPC(t)
+	for _, n := range []string{"bill.pdf", "photo.jpg", "half.zip.part", "half.zip", "Chrome.lnk", "desktop.ini", "Old/inside.txt"} {
+		p.put("Users/Me/Downloads/"+n, 100)
+	}
+	p.put("Users/Me/Documents/letter.docx", 100)
+	if err := os.MkdirAll(p.path("Users/Me/Desktop"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	places := func() string {
+		v, err := p.e.Call("Places", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := ""
+		for _, x := range v.([]Place) {
+			s += fmt.Sprintf("%s %s %d, ", x.ID, filepath.Base(x.Path), x.Files)
+		}
+		return s
+	}
+	if s := places(); s != "downloads Downloads 2, desktop Desktop 0, documents Documents 1, " {
+		t.Errorf("places: %s", s)
+	}
+	// a folder that is never to be touched is not offered, and the chosen way of sorting is kept
+	if _, err := p.e.Call("SaveSettings", []byte(`{"exclude":[`+quoted(p.path("Users/Me/Documents"))+`],"sortWay":"ai"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if s := places(); s != "downloads Downloads 2, desktop Desktop 0, " {
+		t.Errorf("places without documents: %s", s)
+	}
+	if v, _ := p.e.Call("Settings", nil); v.(Settings).SortWay != "ai" {
+		t.Errorf("settings: %+v", v)
+	}
+	if _, err := p.e.Call("SaveSettings", []byte(`{"sortWay":"guess"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := p.e.Call("Settings", nil); v.(Settings).SortWay != "" {
+		t.Errorf("an unknown way was kept: %+v", v)
+	}
+}
