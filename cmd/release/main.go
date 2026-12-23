@@ -41,20 +41,21 @@ func run(args []string) error {
 	fs := flag.NewFlagSet(args[0], flag.ExitOnError)
 	exe := fs.String("exe", "out/NabuClean.exe", "the built program")
 	notes := fs.String("notes", "", "what is new, a file like {\"en\": \"…\", \"fa\": \"…\"}")
+	trial := fs.Bool("trial", false, "only to be tried: the website has it at its own address, but offers it to nobody")
 	statement := fs.String("statement", "statement.json", "the statement that was signed")
 	signature := fs.String("signature", "", "its signature, base64")
 	to := fs.String("to", "https://clean.nabuxai.com", "the website")
 	_ = fs.Parse(args[1:])
 	switch args[0] {
 	case "statement":
-		return makeStatement(*exe, *notes)
+		return makeStatement(*exe, *notes, *trial)
 	case "publish":
 		return publish(*exe, *statement, *signature, *to)
 	}
 	return errors.New("statement or publish?")
 }
 
-func makeStatement(exe, notes string) error {
+func makeStatement(exe, notes string, trial bool) error {
 	b, err := os.ReadFile(exe)
 	if err != nil {
 		return err
@@ -64,7 +65,7 @@ func makeStatement(exe, notes string) error {
 		return fmt.Errorf("%s does not say that it is version %s", exe, engine.Version)
 	}
 	sum := sha256.Sum256(b)
-	r := release.Release{Version: engine.Version, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(b)), Date: time.Now().UTC().Format("2006-01-02")}
+	r := release.Release{Version: engine.Version, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(b)), Date: time.Now().UTC().Format("2006-01-02"), Trial: trial}
 	if notes != "" {
 		n, err := os.ReadFile(notes)
 		if err != nil {
@@ -150,6 +151,10 @@ func publish(exe, statement, signature, to string) error {
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 4<<10))
 	if res.StatusCode != http.StatusCreated {
 		return fmt.Errorf("%s: %s", res.Status, strings.TrimSpace(string(b)))
+	}
+	if r.Trial {
+		fmt.Printf("version %s can be tried: %s/download/%s/%s\n", r.Version, strings.TrimRight(to, "/"), r.Version, release.File)
+		return nil
 	}
 	fmt.Printf("version %s is out on %s\n", r.Version, to)
 	return nil

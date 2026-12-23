@@ -41,6 +41,7 @@ type Release struct {
 	Size    int64             `json:"size"`
 	Date    string            `json:"date"`
 	Notes   map[string]string `json:"notes,omitempty"` // what is new, by language
+	Trial   bool              `json:"trial,omitempty"` // to be tried first: it has an address, but is offered to nobody
 }
 
 // Signed is what travels: the statement byte for byte as it was signed, and the signature.

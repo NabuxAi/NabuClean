@@ -218,7 +218,7 @@ func waiting(dir string) (raw []byte, file string, best *release.Release) {
 			continue
 		}
 		r, err := release.Open(b, signers)
-		if err != nil || !release.Newer(r.Version, Version) || (best != nil && !release.Newer(r.Version, best.Version)) {
+		if err != nil || r.Trial || !release.Newer(r.Version, Version) || (best != nil && !release.Newer(r.Version, best.Version)) {
 			continue
 		}
 		f := filepath.Join(dir, r.Version+".exe")
@@ -318,7 +318,10 @@ func newest(ctx context.Context) (raw []byte, r *release.Release, err error) {
 		if err != nil {
 			continue
 		}
-		if r, err = release.Open(raw, signers); err == nil {
+		if r, err = release.Open(raw, signers); err == nil && r.Trial {
+			err = errors.New("this version is only being tried")
+		}
+		if err == nil {
 			return raw, r, nil
 		}
 	}

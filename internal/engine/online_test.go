@@ -78,13 +78,25 @@ func newMaker(t *testing.T, version string, exe []byte) (*maker, ed25519.Private
 
 func signedFor(t *testing.T, version string, exe []byte, key ed25519.PrivateKey) []byte {
 	t.Helper()
+	version, trial := strings.CutSuffix(version, " trial")
 	sum := sha256.Sum256(exe)
-	st, err := release.Statement(release.Release{Version: version, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(exe)), Date: "2026-12-23", Notes: map[string]string{"en": "Better"}})
+	st, err := release.Statement(release.Release{Version: version, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(exe)), Date: "2026-12-23", Notes: map[string]string{"en": "Better"}, Trial: trial})
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := json.Marshal(release.Signed{Statement: st, Signature: ed25519.Sign(key, st)})
 	return b
+}
+
+// A version that is only being tried is never fetched, not even when the website offers it by mistake.
+func TestUpdateNotToTrial(t *testing.T) {
+	m, _ := newMaker(t, "9.0.1 trial", bytes.Repeat([]byte("trial "), 1000))
+	dir := t.TempDir()
+	e := New(dir, func(Event) {})
+	e.look(context.Background(), true)
+	if n := e.news(); n.State == "ready" || n.State == "loading" || len(m.ranges) > 0 {
+		t.Errorf("a trial was taken: %+v, %v", n, m.ranges)
+	}
 }
 
 func TestUpdate(t *testing.T) {

@@ -15,15 +15,18 @@ import (
 	"nabuclean/internal/release"
 )
 
-// releases are the published versions: one folder each, with the program and the signed statement about it.
+// releases are the published versions: one folder each, with the program and the signed statement about it. One more
+// folder has a version that is only being tried.
 type releases struct {
 	dir  string
 	keys []string
 
 	publishing sync.Mutex
 	mu         sync.RWMutex
-	now        *published
+	now, trial *published
 }
+
+const trials = "trial"
 
 type published struct {
 	*release.Release
@@ -54,11 +57,14 @@ func openReleases(dir string, keys []string) (*releases, error) {
 			l.now = p
 		}
 	}
+	if p, err := l.read(trials); err == nil && (l.now == nil || release.Newer(p.Version, l.now.Version)) {
+		l.trial = p
+	}
 	return l, nil
 }
 
-func (l *releases) read(version string) (*published, error) {
-	b, err := os.ReadFile(filepath.Join(l.dir, version, "release.json"))
+func (l *releases) read(folder string) (*published, error) {
+	b, err := os.ReadFile(filepath.Join(l.dir, folder, "release.json"))
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +72,7 @@ func (l *releases) read(version string) (*published, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := filepath.Join(l.dir, version, release.File)
+	p := filepath.Join(l.dir, folder, release.File)
 	f, err := os.Open(p)
 	if err != nil {
 		return nil, err
@@ -76,7 +82,7 @@ func (l *releases) read(version string) (*published, error) {
 	if _, err := io.Copy(h, f); err != nil {
 		return nil, err
 	}
-	if r.Version != version || hex.EncodeToString(h.Sum(nil)) != r.SHA256 {
+	if name := map[bool]string{false: r.Version, true: trials}[r.Trial]; name != folder || hex.EncodeToString(h.Sum(nil)) != r.SHA256 {
 		return nil, errors.New("the file is not the one that was signed")
 	}
 	return &published{r, newFile("release.json", b), p}, nil
@@ -86,6 +92,12 @@ func (l *releases) current() *published {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	return l.now
+}
+
+func (l *releases) tried() *published {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return l.trial
 }
 
 // publish takes in a new version: first the signed statement, then the program. There is no password: only the owner
@@ -106,7 +118,11 @@ func (s *site) publish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.fill()
-	log.Printf("version %s is published", version)
+	if now := s.rel.current(); now != nil && now.Version == version {
+		log.Printf("version %s is published", version)
+	} else {
+		log.Printf("version %s can be tried", version)
+	}
 	w.WriteHeader(http.StatusCreated)
 	_, _ = io.WriteString(w, version+"\n")
 }
@@ -168,7 +184,10 @@ func (s *site) takeIn(w http.ResponseWriter, r *http.Request) (string, error) {
 		return "", err
 	}
 	end := filepath.Join(l.dir, v.Version)
-	// left over from a version that could not be read at the start
+	if v.Trial {
+		end = filepath.Join(l.dir, trials)
+	}
+	// the trial before this one, or left over from a version that could not be read at the start
 	if err := os.RemoveAll(end); err != nil {
 		return "", err
 	}
@@ -176,8 +195,17 @@ func (s *site) takeIn(w http.ResponseWriter, r *http.Request) (string, error) {
 		return "", err
 	}
 	l.mu.Lock()
-	l.now = &published{v, newFile("release.json", raw), filepath.Join(end, release.File)}
-	l.mu.Unlock()
+	defer l.mu.Unlock()
+	p := &published{v, newFile("release.json", raw), filepath.Join(end, release.File)}
+	if v.Trial {
+		l.trial = p
+		return v.Version, nil
+	}
+	l.now = p
+	if l.trial != nil && !release.Newer(l.trial.Version, v.Version) { // now it is out
+		l.trial = nil
+		_ = os.RemoveAll(filepath.Join(l.dir, trials))
+	}
 	return v.Version, nil
 }
 
@@ -206,8 +234,11 @@ func (s *site) download(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *site) downloadVersion(w http.ResponseWriter, r *http.Request) {
-	p := s.rel.current()
+	p, keep := s.rel.current(), forever
 	version := r.PathValue("version")
+	if t := s.rel.tried(); t != nil && t.Version == version {
+		p, keep = t, "no-store" // another trial, or the version itself, may come to the same address
+	}
 	if p == nil || r.PathValue("name") != release.File || !release.Newer(version, "") {
 		http.NotFound(w, r)
 		return
@@ -234,7 +265,7 @@ func (s *site) downloadVersion(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Type", "application/vnd.microsoft.portable-executable")
 	h.Set("Content-Disposition", `attachment; filename="`+release.File+`"`)
-	h.Set("Cache-Control", forever)
+	h.Set("Cache-Control", keep)
 	h.Set("ETag", `"`+p.SHA256[:16]+`"`)
 	http.ServeContent(w, r, "", in.ModTime(), f)
 }

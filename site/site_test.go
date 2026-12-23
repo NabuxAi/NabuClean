@@ -73,8 +73,9 @@ func (w *world) ask(method, target string, body io.Reader, head ...string) *http
 
 func (w *world) signed(version string, exe []byte, key ed25519.PrivateKey) []byte {
 	w.Helper()
+	version, trial := strings.CutSuffix(version, " trial")
 	sum := sha256.Sum256(exe)
-	st, err := release.Statement(release.Release{Version: version, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(exe)), Date: "2026-12-23"})
+	st, err := release.Statement(release.Release{Version: version, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(exe)), Date: "2026-12-23", Trial: trial})
 	if err != nil {
 		w.Fatal(err)
 	}
@@ -210,6 +211,61 @@ func TestPublish(t *testing.T) {
 	w.open()
 	if p := w.s.rel.current(); p == nil || p.Version != "1.0.1" {
 		t.Errorf("an exchanged program is handed out: %v", p)
+	}
+}
+
+// A trial has an address of its own and is offered to nobody, until the same version comes out.
+func TestTrial(t *testing.T) {
+	w := newWorld(t)
+	out, first, second, final := bytes.Repeat([]byte("out"), 1000), bytes.Repeat([]byte("first"), 1000), bytes.Repeat([]byte("second"), 1000), bytes.Repeat([]byte("final"), 1000)
+	put := func(version string, exe []byte, code int) {
+		t.Helper()
+		if r := w.publish(w.signed(version, exe, w.key), exe); r.Code != code {
+			t.Fatalf("%s: %d %s", version, r.Code, r.Body)
+		}
+	}
+	file := func(version string, want []byte) {
+		t.Helper()
+		r := w.ask("GET", "/download/"+version+"/NabuClean.exe", nil)
+		if r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), want) {
+			t.Errorf("%s: %d, %.10q", version, r.Code, r.Body)
+		}
+		if keep := r.Header().Get("Cache-Control"); (keep == "no-store") != (w.s.rel.tried() != nil && w.s.rel.tried().Version == version) {
+			t.Errorf("%s may be kept: %s", version, keep)
+		}
+	}
+	offered := func(version string) {
+		t.Helper()
+		v, err := release.Open(w.ask("GET", "/api/latest", nil).Body.Bytes(), w.cfg.Keys)
+		if err != nil || v.Version != version {
+			t.Errorf("offered: %v %v, not %s", v, err, version)
+		}
+		if to := w.ask("GET", "/download", nil).Header().Get("Location"); to != "/download/"+version+"/NabuClean.exe" {
+			t.Errorf("the button leads to %s", to)
+		}
+	}
+	put("1.1.0 trial", first, http.StatusCreated)
+	file("1.1.0", first)
+	if r := w.ask("GET", "/api/latest", nil); r.Code != http.StatusNotFound {
+		t.Errorf("a trial is offered: %d", r.Code)
+	}
+	put("1.0.1", out, http.StatusCreated)
+	offered("1.0.1")
+	file("1.1.0", first)
+	put("1.1.0 trial", second, http.StatusCreated)
+	put("1.0.1 trial", second, http.StatusBadRequest)
+	w.open()
+	offered("1.0.1")
+	file("1.1.0", second)
+	file("1.0.1", out)
+	put("1.1.0", final, http.StatusCreated)
+	offered("1.1.0")
+	file("1.1.0", final)
+	w.open()
+	offered("1.1.0")
+	file("1.1.0", final)
+	if _, err := os.Stat(filepath.Join(w.cfg.Data, "releases", trials)); !os.IsNotExist(err) {
+		t.Errorf("the trial was left behind: %v", err)
 	}
 }
 
