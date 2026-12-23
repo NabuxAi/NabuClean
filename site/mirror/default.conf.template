@@ -1,0 +1,68 @@
+# nginx fills in ${UPSTREAM_HOST} and ${MIRROR_HOST} from the environment when it starts.
+#
+# The proxy of the server (Traefik) owns ports 80 and 443 and the certificate; this one only listens inside. It keeps
+# what it has fetched: files with a hash or a version in their address for good, pages for as long as the website says.
+# When the way abroad is closed it goes on with what it has. Programs do not have to trust it: every version is signed.
+
+proxy_cache_path /var/cache/nginx/site levels=1:2 keys_zone=site:4m max_size=2g inactive=90d use_temp_path=off;
+
+server {
+    listen 80 default_server;
+    server_name _;
+    server_tokens off;
+    # nobody's address is written down, as the privacy page promises
+    access_log off;
+    error_log /dev/stderr crit;
+    client_max_body_size 128k;
+
+    resolver 127.0.0.11 valid=60s ipv6=off;
+    set $upstream https://${UPSTREAM_HOST};
+
+    proxy_http_version 1.1;
+    proxy_connect_timeout 10s;
+    proxy_read_timeout 60s;
+    proxy_ssl_server_name on;
+    proxy_ssl_name ${UPSTREAM_HOST};
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 3;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    proxy_set_header Host ${UPSTREAM_HOST};
+    proxy_set_header Connection "";
+    proxy_set_header X-Nabu-Mirror-Host ${MIRROR_HOST};
+    # Traefik has written the address of the visitor here and thrown away whatever the visitor claimed
+    proxy_set_header X-Nabu-Client-IP $http_x_forwarded_for;
+
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout 60s;
+    proxy_cache_revalidate on;
+    proxy_cache_use_stale error timeout invalid_header updating http_500 http_502 http_503 http_504;
+    proxy_force_ranges on;
+    add_header X-Mirror $upstream_cache_status always;
+
+    # answered here: a hiccup abroad must not restart this container
+    location = /healthz {
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # pages, pictures, films, the program and the word about the newest version
+    location / {
+        proxy_cache site;
+        proxy_pass $upstream;
+    }
+
+    # counted by the website, therefore asked every time; an older answer only when nobody answers
+    location = /download {
+        proxy_cache site;
+        proxy_ignore_headers Cache-Control;
+        proxy_cache_valid 302 1s;
+        proxy_cache_background_update off;
+        proxy_cache_use_stale error timeout http_500 http_502 http_503 http_504;
+        proxy_pass $upstream;
+    }
+
+    location /api/hello { proxy_pass $upstream; }
+    location /api/forget { proxy_pass $upstream; }
+    location /api/sort { proxy_read_timeout 70s; proxy_pass $upstream; }
+    location /admin { proxy_pass $upstream; }
+}

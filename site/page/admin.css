@@ -1,0 +1,66 @@
+@font-face { font-family: "Vazirmatn"; src: url("../fonts/vazirmatn-arabic.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Vazirmatn"; src: url("../fonts/vazirmatn-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-200B, U+200F-206F, U+20AC, U+2212; }
+:root { color-scheme: dark; --page: #130f1a; --surface: #1e1829; --line: #362d45; --axis: #51466a; --ink: #f1eef6; --ink-2: #aea5bf; --mark: #9887ef; --wash: rgba(152, 135, 239, .12); --bad: #ff8b8b; --ring: rgba(255, 255, 255, .08); }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page); color: var(--ink); font: 400 15px/1.7 "Vazirmatn", Tahoma, sans-serif; }
+h1 { font-size: 20px; font-weight: 600; }
+h2 { font-size: 15px; font-weight: 600; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+[hidden] { display: none !important; }
+.door { width: min(360px, 100% - 40px); margin: 18vh auto 0; display: grid; gap: 12px; }
+.door img { margin-bottom: 6px; }
+.door input, .list input { height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--axis); background: var(--surface); font-size: 16px; }
+.door .go { height: 46px; border: 0; border-radius: 10px; background: #fff; color: #17131f; font-weight: 600; cursor: pointer; }
+.bad { color: var(--bad); min-height: 1.7em; }
+.hint { color: var(--ink-2); font-size: 14px; }
+main { width: min(1280px, 100% - 40px); margin: 0 auto; padding: 28px 0 80px; display: grid; gap: 16px; }
+main > * { min-width: 0; }
+header { display: flex; align-items: center; gap: 12px; }
+header p { color: var(--ink-2); margin-inline-end: auto; }
+.plain { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--axis); background: none; cursor: pointer; white-space: nowrap; }
+.plain:hover { background: var(--ring); }
+.range { display: flex; gap: 6px; }
+.range button { height: 38px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--ink-2); cursor: pointer; }
+.range button:hover { background: var(--ring); }
+.range [aria-pressed="true"] { color: var(--ink); border-color: var(--axis); background: var(--surface); font-weight: 600; }
+.card, .tile { background: var(--surface); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--ring); padding: 18px 20px; min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 16px; }
+.tile p { color: var(--ink-2); font-size: 14px; }
+.tile b { display: block; font-size: 38px; line-height: 1.35; font-weight: 600; }
+.tile small { color: var(--ink-2); font-size: 13px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 16px; }
+.plot { position: relative; margin-top: 14px; direction: ltr; }
+.plot svg { display: block; width: 100%; height: 210px; overflow: visible; }
+.plot text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.plot text.end { fill: var(--ink); font-weight: 600; font-size: 13px; }
+details { margin-top: 10px; color: var(--ink-2); font-size: 14px; }
+summary { cursor: pointer; width: fit-content; }
+details div { max-height: 220px; overflow: auto; margin-top: 8px; }
+details td, details th { padding: 3px 0 3px 26px; text-align: start; font-weight: 400; font-variant-numeric: tabular-nums; }
+.bars { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 9px; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: baseline; border-radius: 6px; }
+.bars span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.bars b { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 14px; }
+.bars i { grid-column: 1 / -1; height: 8px; border-radius: 0 0 0 0; background: var(--wash); position: relative; }
+.bars i::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: var(--w); min-width: 3px; background: var(--mark); border-start-end-radius: 4px; border-end-end-radius: 4px; }
+.bars li:hover i::before { filter: brightness(1.18); }
+.none { color: var(--ink-2); margin-top: 12px; }
+.list .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.list .top input { flex: 1 1 220px; max-width: 420px; margin-inline-start: auto; }
+.scroll { overflow-x: auto; margin: 14px -20px 0; padding: 0 20px; }
+table { border-collapse: collapse; }
+.list table { width: 100%; font-size: 14px; }
+.list th { color: var(--ink-2); font-weight: 400; font-size: 13px; text-align: start; padding: 0 0 8px 18px; white-space: nowrap; }
+.list th button { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.list th[aria-sort] button { color: var(--ink); font-weight: 600; }
+.list td { padding: 9px 0 9px 18px; border-top: 1px solid var(--line); vertical-align: top; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.list td.free { white-space: normal; min-width: 170px; }
+.list td small { display: block; color: var(--ink-2); font-size: 13px; }
+.more { margin-top: 14px; }
+.tip { position: fixed; z-index: 9; pointer-events: none; background: #2e263e; border-radius: 9px; box-shadow: 0 8px 30px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--ring); padding: 8px 12px; font-size: 13px; }
+.tip b { display: block; font-size: 16px; font-weight: 600; }
+.tip span { color: var(--ink-2); }
+main.wait > :not(header, .range) { opacity: .5; }
+@media (max-width: 560px) { header { flex-wrap: wrap; } header h1 { margin-inline-end: auto; } header p { order: 3; width: 100%; margin-top: -8px; font-size: 14px; } .tiles { grid-template-columns: 1fr 1fr; gap: 12px; } .tile { padding: 14px 16px; } .tile small { display: block; line-height: 1.5; } .list .top input { margin-inline-start: 0; flex-basis: 100%; max-width: none; } .tile b { font-size: 32px; } }

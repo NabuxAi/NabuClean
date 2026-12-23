@@ -37,11 +37,14 @@ export async function call(method, args = {}) {
   return text ? JSON.parse(text) : null;
 }
 
+// Things the engine says by itself, without a job behind them.
+export const hear = (type, f) => { listeners.add((e) => { if (e.type === type) f(e.result); }); };
+
 let n = 0;
 // Starts a long job. progress(e) gets every step; the promise resolves with the result, or null when stopped.
 export function job(kind, module, args, progress) {
   const id = `j${Date.now().toString(36)}${++n}`;
-  let stopped = false;
+  let stopped = false, gentle = false;
   let end;
   const p = new Promise((ok, bad) => {
     end = ok;
@@ -49,12 +52,18 @@ export function job(kind, module, args, progress) {
       if (e.job !== id) return;
       if (e.type === 'progress') { if (!stopped && progress) progress(e); return; }
       listeners.delete(f);
-      if (e.type === 'error') bad(new Error(e.error)); else ok(stopped || e.stopped ? null : e.result);
+      if (e.type === 'error') bad(new Error(e.error)); else ok(stopped ? null : !e.stopped ? e.result : gentle ? { ...(e.result || {}), stopped: true } : null);
     };
     listeners.add(f);
     call('Start', { job: id, kind, module, args: args || {} }).catch((e) => { listeners.delete(f); bad(e); });
   });
-  p.stop = () => { if (stopped) return; stopped = true; call('Stop', { job: id }).catch(() => {}); end(null); };
+  // gently: the promise waits for what the job has done until it really ends
+  p.stop = (gently) => {
+    if (stopped || gentle) return;
+    if (gently) gentle = true; else stopped = true;
+    call('Stop', { job: id }).catch(() => {});
+    if (stopped) end(null);
+  };
   return p;
 }
 

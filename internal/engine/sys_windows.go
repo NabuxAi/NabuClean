@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -128,6 +129,10 @@ var userFolders = sync.OnceValue(func() []string {
 })
 
 func downloadsFolder() string { return known(windows.FOLDERID_Downloads) }
+
+var userFolder = func(id string) string {
+	return known(map[string]*windows.KNOWNFOLDERID{"downloads": windows.FOLDERID_Downloads, "desktop": windows.FOLDERID_Desktop, "documents": windows.FOLDERID_Documents}[id])
+}
 
 // ownWindow is our own window when it is in front, so that questions from Windows appear over it.
 func ownWindow() uintptr {
@@ -266,7 +271,11 @@ func reveal(p string) error {
 }
 
 func openSettings(uri string) error {
-	if !strings.HasPrefix(uri, "ms-settings:") && !strings.HasPrefix(uri, "windowsdefender:") {
+	own := map[string][2]string{"nabuclean:devices": {"mmc.exe", "devmgmt.msc"}, "nabuclean:protection": {"SystemPropertiesProtection.exe", ""}, "nabuclean:search": {"control.exe", "srchadmin.dll"}}
+	if t, ok := own[uri]; ok {
+		return windows.ShellExecute(0, u16("open"), u16(system32(t[0])), u16(t[1]), nil, windows.SW_SHOWNORMAL)
+	}
+	if !slices.ContainsFunc([]string{"ms-settings:", "windowsdefender:", "ms-windows-store://pdp/", driverCatalogue}, func(p string) bool { return strings.HasPrefix(uri, p) }) {
 		return errors.New("not a settings page")
 	}
 	return windows.ShellExecute(0, u16("open"), u16(uri), nil, nil, windows.SW_SHOWNORMAL)

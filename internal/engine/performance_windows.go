@@ -179,7 +179,7 @@ type startupEntry struct {
 
 const approvedKey = `Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\`
 
-func startupEntries() []startupEntry {
+func startupEntries(ctx context.Context, r *reporter) []startupEntry {
 	var out []startupEntry
 	add := func(root registry.Key, where, approved, value, command string, admin bool) {
 		file, _ := commandFile(command)
@@ -198,15 +198,6 @@ func startupEntries() []startupEntry {
 		if filepath.IsAbs(target) {
 			s.Path = target
 			s.Missing = !exists(target)
-			if !s.Missing {
-				n, m := described(target)
-				base := strings.ToLower(filepath.Base(target))
-				if n != "" && base != "cmd.exe" && base != "powershell.exe" && base != "wscript.exe" && base != "rundll32.exe" && base != "update.exe" {
-					s.Name = n
-				}
-				s.Publisher = m
-				s.Icon = iconOf(target)
-			}
 		}
 		if k, err := registry.OpenKey(root, s.approved, registry.QUERY_VALUE|registry.WOW64_64KEY); err == nil {
 			if b, _, err := k.GetBinaryValue(value); err == nil && len(b) > 0 {
@@ -246,6 +237,25 @@ func startupEntries() []startupEntry {
 	}
 	folder(known(windows.FOLDERID_Startup), registry.CURRENT_USER, "folder", false)
 	folder(known(windows.FOLDERID_CommonStartup), registry.LOCAL_MACHINE, "pcfolder", true)
+	var files []string
+	for _, s := range out {
+		if !s.Missing {
+			files = append(files, s.Path)
+		}
+	}
+	all := faces(ctx, files, 8*time.Second, r.on)
+	for i := range out {
+		s := &out[i]
+		f := all[strings.ToLower(s.Path)]
+		s.Publisher, s.Icon = f.maker, f.icon
+		switch strings.ToLower(filepath.Base(s.Path)) {
+		case "cmd.exe", "powershell.exe", "wscript.exe", "rundll32.exe", "update.exe": // they only start something else
+		default:
+			if f.name != "" {
+				s.Name = f.name
+			}
+		}
+	}
 	sort.SliceStable(out, func(i, k int) bool {
 		if out[i].Enabled != out[k].Enabled {
 			return out[i].Enabled
@@ -418,14 +428,16 @@ func processes(ctx context.Context, r *reporter) ([]Process, map[string][]uint32
 	if len(out) > 60 {
 		out = out[:60]
 	}
+	var files []string
+	for _, x := range out {
+		files = append(files, x.Path)
+	}
+	all := faces(ctx, files, 8*time.Second, r.on)
 	for i := range out {
 		x := &out[i]
-		if x.Path != "" {
-			r.on(x.Path)
-			if n, _ := described(x.Path); n != "" && len(n) < 60 {
-				x.Name = n
-			}
-			x.Icon = iconOf(x.Path)
+		f := all[strings.ToLower(x.Path)]
+		if x.Icon = f.icon; f.name != "" && len(f.name) < 60 {
+			x.Name = f.name
 		}
 		x.CPU = float64(int(x.CPU*10+0.5)) / 10
 	}

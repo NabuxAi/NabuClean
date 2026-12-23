@@ -1,6 +1,9 @@
 // Names and little pictures for things the engine only knows by an id.
+import { num } from './i18n.js';
+
 export function itemName(i, t) {
   if (i.name) return i.name;
+  if (i.kind) return t.junk.kind(num(i.count), i.kind.toUpperCase());
   if (i.id && i.id.startsWith('bin:')) return t.junk.bin(i.drive || i.id.slice(4));
   return t.junk[i.id] || i.id;
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -17,8 +18,8 @@ import (
 	"time"
 )
 
-// Version is shown in the settings.
-const Version = "1.0.0"
+// Version is shown in the settings and decides what counts as newer.
+var Version = "1.1.0"
 
 // Event is what a running job tells the window.
 type Event struct {
@@ -44,7 +45,10 @@ type Outcome struct {
 	Items   []string `json:"items"`
 	Failed  []string `json:"failed"`
 	Skipped int64    `json:"skipped"`
-	Threats int      `json:"threats,omitempty"`
+	// Why has the reason of those that failed, for the ones the window can explain.
+	Why     map[string]string `json:"why,omitempty"`
+	Threats int               `json:"threats,omitempty"`
+	Undo    string            `json:"undo,omitempty"` // the journal that can put everything back
 }
 
 // Engine keeps the running jobs and what the last scans found.
@@ -59,12 +63,23 @@ type Engine struct {
 	log      []Entry
 	junk     map[string]*rule
 	clutter  *clutterIndex
+	merge    *plan
+	sorting  *sorting
 	tree     *tree
 	cloud    map[string]cloudFile
 	startup  map[string]startupEntry
 	programs map[string]program
 	procs    map[string][]uint32
-	tasksRun map[string]int64
+	names    []NameServer // as measured last
+	hidden   map[string]Hidden
+
+	squeezable map[string]Squeezable
+	tasksRun   map[string]int64
+	memo       memo
+	latest     News
+
+	looking sync.Mutex  // one look for a new version at a time
+	live    atomic.Bool // the program may use the internet: it is a real window, not a test
 }
 
 // New opens the engine with its small data folder.
@@ -74,6 +89,7 @@ func New(dir string, emit func(Event)) *Engine {
 	e.load("settings.json", &e.settings)
 	e.load("activity.json", &e.log)
 	e.load("tasks.json", &e.tasksRun)
+	e.load("online.json", &e.memo)
 	if e.tasksRun == nil {
 		e.tasksRun = map[string]int64{}
 	}
@@ -103,7 +119,7 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("%s: %v", method, r)
-			e.note(fmt.Sprintf("panic in %s: %v\n%s", method, r, debug.Stack()))
+			e.Note(fmt.Sprintf("panic in %s: %v\n%s", method, r, debug.Stack()))
 		}
 	}()
 	if len(args) == 0 {
@@ -112,6 +128,7 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 	var a struct {
 		Job, Kind, Module, Path, ID, URI string
 		Enabled                          bool
+		IDs                              []string
 		Args                             json.RawMessage
 	}
 	if method != "SaveSettings" {
@@ -133,9 +150,17 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		}
 		s.tidy()
 		e.mu.Lock()
+		e.changed(e.settings.Stats, s.Stats)
 		e.settings = s
 		e.mu.Unlock()
 		return s, e.save("settings.json", s)
+	case "Facts":
+		return e.facts(), nil
+	case "News":
+		return e.news(), nil
+	case "LookForUpdate":
+		go e.look(context.Background(), true)
+		return struct{}{}, nil
 	case "Start":
 		return struct{}{}, e.start(a.Job, a.Kind, a.Module, a.Args)
 	case "Stop":
@@ -147,6 +172,8 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		return struct{}{}, nil
 	case "Activity":
 		return e.activity(), nil
+	case "Places":
+		return e.places(), nil
 	case "LensOpen":
 		return e.lensOpen(a.Path)
 	case "Reveal":
@@ -155,6 +182,14 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		return struct{}{}, openSettings(a.URI)
 	case "Startup":
 		return e.setStartup(a.ID, a.Enabled)
+	case "Holders":
+		return e.holders(a.Path)
+	case "Menu":
+		return e.setMenu(a.IDs, a.Enabled)
+	case "Names":
+		return e.setNames(context.Background(), a.ID)
+	case "Switch":
+		return e.setSwitches(a.IDs, a.Enabled)
 	case "Quit":
 		return struct{}{}, e.quit(a.ID)
 	case "Uninstall":
@@ -190,7 +225,7 @@ func (e *Engine) start(id, kind, module string, args json.RawMessage) error {
 			defer func() {
 				if p := recover(); p != nil {
 					err = fmt.Errorf("%s: %v", module, p)
-					e.note(fmt.Sprintf("panic in %s %s: %v\n%s", kind, module, p, debug.Stack()))
+					e.Note(fmt.Sprintf("panic in %s %s: %v\n%s", kind, module, p, debug.Stack()))
 				}
 			}()
 			res, err = f(ctx, r, a)
@@ -224,6 +259,10 @@ type jobArgs struct {
 	Path   string   `json:"path"`
 	Bytes  int64    `json:"bytes"`
 	Quick  bool     `json:"quick"`
+	Name   string   `json:"name"`
+	Way    string   `json:"way"`
+	Lang   string   `json:"lang"`
+	Groups []group  `json:"groups"`
 }
 
 type jobFunc func(context.Context, *reporter, jobArgs) (any, error)
@@ -237,7 +276,20 @@ func (e *Engine) job(kind, module string) jobFunc {
 		"scan clutter": e.scanClutter, "run clutter": e.runClutter,
 		"scan lens": e.scanLens, "run lens": e.runLens,
 		"scan cloud": e.scanCloud, "run cloud": e.runCloud,
+		"scan merge": e.scanMerge, "run merge": e.runMerge,
+		"scan sort": e.scanSort, "run sort": e.runSort,
+		"scan windows": e.scanWindows, "run windows": e.runWindows,
+		"back tidy": e.runBack,
 	}[kind+" "+module]
+}
+
+// keep stores what a scan has found, unless it was stopped in the meantime: a stop holds the same lock.
+func (e *Engine) keep(ctx context.Context, store func()) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if ctx.Err() == nil {
+		store()
+	}
 }
 
 // StopAll ends every job, for closing the window.
@@ -249,8 +301,8 @@ func (e *Engine) StopAll() {
 	}
 }
 
-// note writes a line into the small log file, for finding faults later.
-func (e *Engine) note(s string) {
+// Note writes a line into the small log file, for finding faults later.
+func (e *Engine) Note(s string) {
 	f, err := os.OpenFile(filepath.Join(e.dir, "log.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
@@ -273,6 +325,7 @@ type reporter struct {
 	itemPct float64
 	done    []string
 	failed  []string
+	why     map[string]string
 	stop    chan struct{}
 	ended   sync.WaitGroup
 }
@@ -325,6 +378,32 @@ func (r *reporter) at(p float64) {
 		}
 	}
 }
+
+// laps remembers how long the parts of the scans took. The self-test puts the times into its report.
+var laps struct {
+	sync.Mutex
+	m map[string]float64
+}
+
+func lap(name string) (end func()) {
+	start := time.Now()
+	return func() {
+		laps.Lock()
+		defer laps.Unlock()
+		if laps.m == nil {
+			laps.m = map[string]float64{}
+		}
+		laps.m[name] = float64(time.Since(start).Milliseconds()) / 1000
+	}
+}
+
+// Laps gives the seconds every part took the last time.
+func Laps() map[string]float64 {
+	laps.Lock()
+	defer laps.Unlock()
+	return maps.Clone(laps.m)
+}
+
 func (r *reporter) on(path string) { r.path.Store(filepath.Base(path)) }
 func (r *reporter) begin(item string) {
 	r.mu.Lock()
@@ -342,6 +421,10 @@ func (r *reporter) end(item string, err error) {
 	r.mu.Lock()
 	if err != nil {
 		r.failed = append(r.failed, item)
+		if r.why == nil {
+			r.why = map[string]string{}
+		}
+		r.why[item] = err.Error()
 	}
 	r.done = append(r.done, item)
 	r.item, r.itemPct = "", 0
@@ -350,5 +433,5 @@ func (r *reporter) end(item string, err error) {
 func (r *reporter) outcome(items []string) *Outcome {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return &Outcome{Bytes: r.bytes.Load(), Count: r.count.Load(), Items: items, Failed: append([]string{}, r.failed...), Skipped: r.skipped.Load()}
+	return &Outcome{Bytes: r.bytes.Load(), Count: r.count.Load(), Items: items, Failed: append([]string{}, r.failed...), Skipped: r.skipped.Load(), Why: maps.Clone(r.why)}
 }

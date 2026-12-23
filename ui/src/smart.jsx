@@ -11,7 +11,7 @@ export const summary = {
   cleanup: (r) => ({ n: r.recommended, text: size(r.recommended) }),
   protection: (r) => ({ n: r.warnings, text: num(r.warnings) }),
   performance: (r) => ({ n: r.recommended.length, text: num(r.recommended.length) }),
-  apps: (r) => ({ n: r.updates.length, text: num(r.updates.length) }),
+  apps: (r) => ({ n: r.updates.length, text: num(r.updates.length), unknown: r.unknown }),
   clutter: (r) => ({ n: r.dupCount, text: num(r.dupCount) }),
 };
 
@@ -78,7 +78,7 @@ function Tile({ id, box, mode, t, found, path, items, run, checked, onCheck, onR
 
   const m = t[id];
   const sum = found ? summary[id](found) : null;
-  const words = sum ? (sum.n ? m.found(sum.text) : m.none) : null;
+  const words = sum ? (sum.n ? m.found(sum.text) : sum.unknown ? m.unknown : m.none) : null;
   const big = mode === 'busy' || mode === 'acting';
   const lit = mode === 'results' || mode === 'done';
   return (

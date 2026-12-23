@@ -3,8 +3,9 @@
 package main
 
 import (
-	"fmt"
 	"os"
+	"os/exec"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -85,19 +86,24 @@ func fit(w, h int) (int, int) {
 	return int(float64(w) * k), int(float64(h) * k)
 }
 
-// restartAsAdmin starts the app again with administrator rights. Windows asks the user first.
-func restartAsAdmin() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
+// start opens a program. With administrator rights Windows asks the user first.
+func start(exe string, admin bool, args ...string) error {
+	if !admin {
+		return exec.Command(exe, args...).Start()
+	}
+	for i, a := range args {
+		args[i] = windows.EscapeArg(a)
 	}
 	verb, _ := windows.UTF16PtrFromString("runas")
 	file, err := windows.UTF16PtrFromString(exe)
 	if err != nil {
 		return err
 	}
-	args, _ := windows.UTF16PtrFromString(fmt.Sprintf("-wait %d", os.Getpid()))
-	return windows.ShellExecute(0, verb, file, args, nil, windows.SW_SHOWNORMAL)
+	line, err := windows.UTF16PtrFromString(strings.Join(args, " "))
+	if err != nil {
+		return err
+	}
+	return windows.ShellExecute(0, verb, file, line, nil, windows.SW_SHOWNORMAL)
 }
 
 func waitFor(pid uint32, limit time.Duration) {

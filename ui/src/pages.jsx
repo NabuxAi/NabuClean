@@ -8,6 +8,8 @@ import { S, act, scan, set, bump, fail } from './flows.js';
 import { call } from './api.js';
 import { itemGlyph, itemName } from './names.js';
 import { ago, date, dateTime, num, size, useT } from './i18n.js';
+import { MODULE } from './modules.js';
+import { Board, explain } from './windows.jsx';
 
 const base = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
 const dir = (p) => { const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')); return i > 0 ? p.slice(0, i) : p; };
@@ -43,9 +45,9 @@ export function Intro({ id, out }) {
   );
 }
 
-export function Scanning({ id, st, acting }) {
+export function Scanning({ id, st, acting, texts }) {
   const t = useT();
-  const m = t[id];
+  const m = texts || t[id];
   if (acting && st.run && st.run.items && st.run.items.length) {
     return (
       <div class="working rise">
@@ -71,18 +73,21 @@ export function Done({ id, st, close, log, more }) {
   const t = useT();
   const m = t[id];
   const r = st.run || {};
+  const own = id === 'windows' && !r.bytes;   // something was done, but no space came of it
   const amount = id === 'performance' || id === 'apps' ? num((r.items || []).length) : id === 'protection' ? (r.threats ? num(r.threats) : t.checks.threats[1]) : size(r.bytes);
-  const row = m.finRow(amount);
+  const row = own ? m.finCount(num((r.items || []).length)) : m.finRow(amount);
   // nothing worked: only say so, without a line that sounds like a success
-  const empty = !!(r.failed && r.failed.length) && (id === 'protection' ? !r.threats : id === 'performance' || id === 'apps' ? !(r.items || []).length : !r.bytes);
+  const empty = !!(r.failed && r.failed.length) && (id === 'protection' ? !r.threats : id === 'performance' || id === 'apps' || own ? !(r.items || []).length : !r.bytes);
+  const reason = r.why && explain(Object.values(r.why)[0], t);
   return (
     <div class="finish">
       <Glass class="panel-big" radius={26} bezel={20} thick={26} blur={8}>
         <span class="panel-glow" />
         <div class="fin-text">
           <h2>{r.failed && r.failed.length ? t.smart.partly : m.fin}</h2>
-          {!empty && <div class="fin-row"><Glyph name={{ cleanup: 'trash', protection: 'shieldok', performance: 'bolt', apps: 'update', clutter: 'trash', lens: 'trash', cloud: 'cloud' }[id]} tone={id} size={46} /><div><b>{row[0]}</b><span>{row[1]}</span></div></div>}
+          {!empty && <div class="fin-row"><Glyph name={{ cleanup: 'trash', protection: 'shieldok', performance: 'bolt', apps: 'update', clutter: 'trash', lens: 'trash', cloud: 'cloud', windows: own ? 'tune' : 'layers' }[id]} tone={id} size={46} /><div><b>{row[0]}</b><span>{row[1]}</span></div></div>}
           {(r.skipped > 0 || (r.failed && r.failed.length > 0)) && <p class="fin-note">{[r.skipped > 0 && t.skipped(num(r.skipped)), r.failed && r.failed.length > 0 && t.errors(num(r.failed.length))].filter(Boolean).join(' · ')}</p>}
+          {reason && <p class="fin-note why">{reason}</p>}
         </div>
         <div class="fin-foot"><button class="link nodrag" onClick={log}>{t.viewLog}</button><span class="grow" />{more && <button class="btn soft nodrag" onClick={more}>{t.review}</button>}<button class="btn white nodrag" onClick={close}>{t.done}</button></div>
       </Glass>
@@ -174,9 +179,9 @@ export function describe(id, r, t, ui) {
     const app = (a) => ({ id: a.id, name: a.name, sub: [a.publisher, a.version].filter(Boolean).join(' · '), glyph: 'app', icon: a.icon, bytes: a.bytes, time: a.installed, right: a.installed ? date(a.installed) : ' ', path: a.path, button: { label: t.uninstall, run: () => ui.ask({ title: t.uninstallAsk(a.name), text: t.uninstallText, yes: t.uninstall }, async () => { try { await call('Uninstall', { id: a.id }); } catch (e) { fail(e); } }) } });
     const list = upd.map((u) => ({ id: u.id, name: u.name, glyph: 'app', value: u.available }));
     return {
-      head: t.apps.head(num(upd.length), num(r.apps.length)), all: () => ui.open('uninstall'), allLabel: t.apps.all,
+      head: r.unknown && !upd.length ? t.apps.unknownHead(num(r.apps.length)) : t.apps.head(num(upd.length), num(r.apps.length)), all: () => ui.open('uninstall'), allLabel: t.apps.all,
       cards: [
-        { key: 'updates', shape: 'tall', trio: ['update', 'app', 'store'], title: upd.length ? f.count(num(upd.length), c.updates[0]) : f.none(c.updates[0]), desc: c.updates[1], review: upd.length ? () => ui.open('updates') : null, reviewLabel: t.review, go: upd.length ? () => ui.run(upd.map((u) => u.id), list) : null, goLabel: t.update },
+        { key: 'updates', shape: 'tall', trio: ['update', 'app', 'store'], title: upd.length ? f.count(num(upd.length), c.updates[0]) : r.unknown ? t.apps.unknownCard[0] : f.none(c.updates[0]), desc: r.unknown && !upd.length ? t.apps.unknownCard[1] : c.updates[1], review: upd.length ? () => ui.open('updates') : null, reviewLabel: t.review, go: upd.length ? () => ui.run(upd.map((u) => u.id), list) : null, goLabel: t.update },
         { key: 'uninstall', shape: 'wide', glyph: 'app', icons: r.apps.filter((a) => a.icon).slice(0, 3).map((a) => a.icon), title: c.uninstall[0], desc: c.uninstall[1], review: () => ui.open('uninstall'), reviewLabel: t.review },
         { key: 'big', shape: 'wide', glyph: 'disk', icons: [...r.apps].sort((a, b) => b.bytes - a.bytes).filter((a) => a.icon).slice(0, 3).map((a) => a.icon), title: c.big[0], desc: [...r.apps].sort((a, b) => b.bytes - a.bytes).slice(0, 3).map((a) => `${a.name} (${size(a.bytes)})`).join(t.dir === 'rtl' ? '، ' : ', '), review: () => ui.open('uninstall'), reviewLabel: t.review },
       ],
@@ -188,20 +193,28 @@ export function describe(id, r, t, ui) {
     };
   }, clutter: () => {
     const file = (x) => ({ id: x.path, name: base(x.path), sub: dir(x.path), subLtr: true, glyph: kindOf(x.path), bytes: x.bytes, time: x.mtime, path: x.path });
-    const dups = r.dups.flatMap((d) => [{ id: `h${d.id}`, head: true, name: base(d.files[0].path), glyph: kindOf(d.files[0].path), right: `${num(d.files.length)} × ${size(d.size)}` }, ...d.files.map((x, i) => ({ ...file({ ...x, bytes: d.size }), set: d, indent: true, right: i ? ago(x.mtime) : t.keep }))]);
-    const left = (row, s) => row.set.files.filter((x) => !s.has(x.path)).length > 1;       // one copy must stay
+    const dups = r.dups.flatMap((d) => [{ id: `h${d.id}`, head: true, name: base(d.files[0].path), glyph: kindOf(d.files[0].path), right: `${num(d.files.length)} × ${size(d.size)}` }, ...d.files.map((x, i) => ({ ...file({ ...x, bytes: d.size }), set: d.files, indent: true, right: i ? ago(x.mtime) : t.keep }))]);
+    const left = (row, s) => row.set.filter((x) => !s.has(x.path)).length > 1;       // one copy must stay
+    const twins = (r.folders || []).flatMap((d) => [{ id: `h${d.id}`, head: true, name: base(d.folders[0].path), glyph: 'folder', right: `${num(d.folders.length)} × ${size(d.bytes)}` }, ...d.folders.map((x, i) => ({ id: x.path, name: base(x.path), sub: dir(x.path), subLtr: true, glyph: 'folder', bytes: d.bytes, path: x.path, set: d.folders, indent: true, right: i ? t.scanned(num(d.files)) : t.keep }))]);
+    const alike = (r.alike || []).flatMap((a) => [{ id: `${a.a}|${a.b}`, head: true, name: `${base(a.a)} + ${base(a.b)}`, glyph: 'dup', right: t.shared(num(a.same), size(a.bytes)), button: { label: t.mergeThem, run: () => ui.merge([a.a, a.b]) } }, ...[a.a, a.b].map((p, i) => ({ id: `${a.a}|${a.b}|${i}`, name: base(p), sub: dir(p), subLtr: true, glyph: 'folder', path: p, indent: true, right: t.scanned(num(a.files[i])) }))]);
+    const pairs = (r.alike || []).length;
+    const tb = sum(r.folders || [], (d) => d.bytes * (d.folders.length - 1));
     const act_ = (l, b) => ui.trash('clutter', l, b);
     const db = sum(r.dups, (d) => d.size * (d.files.length - 1));
     return {
       head: t.clutter.head(size(r.bytes)), all: () => ui.open('dups'), allLabel: t.clutter.all,
       cards: [
         { key: 'dups', shape: 'tall', trio: ['dup', 'photo', 'doc'], title: r.dupCount ? f.count(num(r.dupCount), c.dups[0]) : f.none(c.dups[0]), desc: c.dups[1], note: db ? size(db) : '', review: r.dupCount ? () => ui.open('dups') : null, reviewLabel: t.review },
-        { key: 'large', shape: 'wide', glyph: 'archive', title: r.large.length ? f.junk(size(sum(r.large, (x) => x.bytes)), c.large[0]) : f.none(c.large[0]), desc: c.large[1], review: r.large.length ? () => ui.open('large') : null, reviewLabel: t.review },
-        { key: 'downloads', shape: 'wide', glyph: 'folder', title: r.downloads.length ? f.junk(size(sum(r.downloads, (x) => x.bytes)), c.downloads[0]) : f.none(c.downloads[0]), desc: c.downloads[1], review: r.downloads.length ? () => ui.open('downloads') : null, reviewLabel: t.review },
+        twins.length > 0 && { key: 'twins', shape: 'half', glyph: 'folder', title: f.count(num(sum(r.folders, (d) => d.folders.length - 1)), c.twins[0]), note: size(tb), desc: c.twins[1], review: () => ui.open('twins'), reviewLabel: t.review },
+        alike.length > 0 && { key: 'alike', shape: 'half', glyph: 'dup', title: f.count(num(pairs * 2), c.alike[0]), desc: c.alike[1], review: () => ui.open('alike'), reviewLabel: t.review },
+        { key: 'large', shape: twins.length + alike.length ? 'half' : 'wide', glyph: 'archive', title: r.large.length ? f.junk(size(sum(r.large, (x) => x.bytes)), c.large[0]) : f.none(c.large[0]), desc: c.large[1], review: r.large.length ? () => ui.open('large') : null, reviewLabel: t.review },
+        { key: 'downloads', shape: twins.length + alike.length ? 'half' : 'wide', glyph: 'folder', title: r.downloads.length ? f.junk(size(sum(r.downloads, (x) => x.bytes)), c.downloads[0]) : f.none(c.downloads[0]), desc: c.downloads[1], review: r.downloads.length ? () => ui.open('downloads') : null, reviewLabel: t.review },
       ],
       act: { label: t.toBin, run: act_ },
       groups: [
         { id: 'dups', title: c.dups[0], desc: t.keepOne, glyph: 'dup', fixed: true, bytes: db, guard: left, rows: dups },
+        ...(twins.length ? [{ id: 'twins', title: c.twins[0], desc: c.twins[1], glyph: 'folder', fixed: true, bytes: tb, guard: left, rows: twins }] : []),
+        ...(alike.length ? [{ id: 'alike', title: c.alike[0], desc: c.alike[1], glyph: 'dup', pick: false, fixed: true, right: num(pairs), rows: alike }] : []),
         { id: 'large', title: c.large[0], desc: c.large[1], glyph: 'archive', dated: true, rows: r.large.map(file) },
         { id: 'downloads', title: c.downloads[0], desc: c.downloads[1], glyph: 'folder', dated: true, rows: r.downloads.map(file) },
       ],
@@ -212,9 +225,13 @@ export function describe(id, r, t, ui) {
     act: { label: t.cloud.f[1][1], run: (l, b) => ui.online(l, b) },
     groups: r.accounts.map((a) => ({ id: a.id, title: a.name, desc: a.path, glyph: 'cloud', bytes: a.local, dated: true, rows: a.files.map((x) => ({ id: x.path, name: base(x.path), sub: dir(x.path), subLtr: true, glyph: kindOf(x.path), bytes: x.bytes, time: x.mtime, path: x.path })) })),
   }) };
-  const d = D[id]();
+  return arrange(D[id]());
+}
+
+// arrange gives the cards their places.
+export function arrange(d) {
   d.cards = d.cards.filter(Boolean);
-  // give the cards their places: one tall card at the start, the others in a 2x2 raster
+  // one tall card at the start, the others in a 2x2 raster
   const rest = d.cards.filter((x) => x.shape !== 'tall');
   if (rest.length !== d.cards.length) d.cards.find((x) => x.shape === 'tall').area = '1/1/3/2';
   const from = rest.length === d.cards.length ? 1 : 2;
@@ -229,10 +246,9 @@ export function describe(id, r, t, ui) {
   return d;
 }
 
-export function Results({ id, d, elevated }) {
+export function Results({ id, d, big }) {
   const t = useT();
-  const locked = id === 'cleanup' || id === 'performance';
-  if (!d.cards.length) {
+  if (!d.cards.length && !d.board) {
     return (
       <div class="results nothing">
         <div class="scan-art"><i class="wave" /><i class="wave w2" /><Art name={id} play /></div>
@@ -242,16 +258,15 @@ export function Results({ id, d, elevated }) {
     );
   }
   return (
-    <div class="results">
+    <div class={`results ${big ? 'over-big' : ''} ${d.board ? 'on-board' : ''}`}>
       <div class="res-head"><h2>{d.head}</h2>{d.all && <Glass as="button" class="btn nodrag" radius={10} bezel={7} thick={9} onClick={d.all}>{d.allLabel}</Glass>}</div>
-      <div class={`cards n${d.cards.length}`}>{d.cards.map((c, i) => <Card key={c.key} c={c} id={id} i={i} />)}</div>
-      {locked && !elevated && <button class="elevate nodrag" title={t.adminWhy} onClick={() => call('Elevate').catch(fail)}><Line name="shield" size={14} />{t.adminGo}</button>}
+      {d.board ? <Board d={d} t={t} /> : <div class={`cards n${d.cards.length}`}>{d.cards.map((c, i) => <Card key={c.key} c={c} id={id} i={i} />)}</div>}
     </div>
   );
 }
 
 // ---- history and all tools ------------------------------------------------------------------------------
-export function Activity() {
+export function Activity({ back }) {
   const t = useT();
   const a = S.activity;
   return (
@@ -262,20 +277,20 @@ export function Activity() {
       </div>
       <div class="rows log nodrag">
         {(!a || !a.entries.length) && <p class="empty">{t.activity.empty}</p>}
-        {a && a.entries.map((e) => <div class="row lit" key={e.id}><Glyph name={{ cleanup: 'trash', protection: 'shieldok', performance: 'bolt', apps: 'app', clutter: 'dup', lens: 'search', cloud: 'cloud' }[e.module] || 'doc'} tone={e.module} size={28} /><span class="grow two"><b>{t[e.module] ? t[e.module].name : e.module}</b><small>{e.title || t.items(num(e.count))}</small></span><span class="dimmer num">{dateTime(e.time)}</span><span class="num">{e.bytes > 0 ? size(e.bytes) : <Tick />}</span></div>)}
+        {a && a.entries.map((e) => <div class="row lit" key={e.id}><Glyph name={{ cleanup: 'trash', protection: 'shieldok', performance: 'bolt', apps: 'app', clutter: 'dup', lens: 'search', cloud: 'cloud', sort: 'spark', merge: 'dup', windows: 'layers' }[e.module] || 'doc'} tone={MODULE[e.module] || e.module} size={28} /><span class="grow two"><b>{t[e.module] ? t[e.module].name : e.module}</b><small>{e.title || t.items(num(e.count))}</small></span>{e.undone && <span class="dimmer">{t.sort.undone}</span>}{e.undo && <button class="btn tiny nodrag" onClick={() => back(e)}>{t.sort.putBack}</button>}<span class="dimmer num">{dateTime(e.time)}</span><span class="num">{e.bytes > 0 ? size(e.bytes) : <Tick />}</span></div>)}
       </div>
     </div>
   );
 }
 
-const TOOLS = [['cleanup', 'system', 'temp'], ['cleanup', 'browser', 'globe'], ['cleanup', 'bins', 'trash'], ['cleanup', 'dev', 'code'], ['protection', 'guards', 'shieldok'], ['protection', 'health', 'heart'], ['performance', 'tasks', 'bolt'], ['performance', 'startup', 'rocket'], ['performance', 'processes', 'chip'], ['apps', 'uninstall', 'app'], ['apps', 'updates', 'update'], ['clutter', 'dups', 'dup'], ['clutter', 'large', 'archive'], ['clutter', 'downloads', 'folder'], ['lens', null, 'search'], ['cloud', null, 'cloud']];
+const TOOLS = [['cleanup', 'system', 'temp'], ['cleanup', 'browser', 'globe'], ['cleanup', 'bins', 'trash'], ['cleanup', 'dev', 'code'], ['protection', 'guards', 'shieldok'], ['protection', 'health', 'heart'], ['performance', 'tasks', 'bolt'], ['performance', 'startup', 'rocket'], ['performance', 'processes', 'chip'], ['apps', 'uninstall', 'app'], ['apps', 'updates', 'update'], ['windows', 'switches', 'ads'], ['windows', 'squeeze', 'shrink'], ['windows', 'space', 'layers'], ['windows', 'boots', 'power'], ['windows', 'crashes', 'crash'], ['windows', 'names', 'dns'], ['windows', 'menu', 'menu'], ['windows', 'holders', 'held'], ['clutter', 'dups', 'dup'], ['clutter', 'large', 'archive'], ['clutter', 'downloads', 'folder'], ['sort', null, 'spark'], ['sort', 'merge', 'dup'], ['lens', null, 'search'], ['cloud', null, 'cloud']];
 export function Tools({ open }) {
   const t = useT();
   return (
-    <div class="plain rise">
+    <div class="plain toolbox rise">
       <header><h2>{t.tools.name}</h2><p>{t.tools.desc}</p></header>
       <div class="tool-grid nodrag">
-        {TOOLS.map(([m, g, gl], i) => <button key={`${m}${g}`} class="tool lit" style={{ animationDelay: `${i * 22}ms` }} onClick={() => open(m, g)}><Glyph name={gl} tone={m} size={34} /><b>{g ? t.cards[g][0] : t[m].name}</b><small>{t[m].name}</small></button>)}
+        {TOOLS.map(([m, g, gl], i) => <button key={`${m}${g}`} class="tool lit" style={{ animationDelay: `${i * 22}ms` }} onClick={() => open(m, g)}><Glyph name={gl} tone={m} size={34} /><b>{m === 'sort' ? (g ? t.sort.mergeTitle : t.sort.kindTitle) : g ? (m === 'windows' ? t.win.g : t.cards)[g][0] : t[m].name}</b><small>{t[m].name}</small></button>)}
       </div>
     </div>
   );

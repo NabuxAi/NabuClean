@@ -12,8 +12,12 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: test -z "$(gofmt -l . | tee /dev/stderr)"
-      - run: go vet ./internal/... ./cmd/...
-      - run: go test ./internal/...
+      - run: go vet ./internal/... ./cmd/... ./site
+      - run: go test ./internal/... ./site
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: site/package-lock.json }
+      - run: npm ci && node build.mjs
+        working-directory: site
 
   # The engine touches the registry, services and drives: only a real Windows shows whether it is right.
   windows:

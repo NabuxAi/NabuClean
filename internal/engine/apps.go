@@ -36,6 +36,7 @@ type Update struct {
 type Apps struct {
 	Apps    []App    `json:"apps"`
 	Updates []Update `json:"updates"`
+	Unknown bool     `json:"unknown,omitempty"` // Windows did not tell in time what is new
 }
 
 type program struct {
@@ -46,35 +47,43 @@ type program struct {
 }
 
 func (e *Engine) scanApps(ctx context.Context, r *reporter, a jobArgs) (any, error) {
+	end := lap("apps list")
 	list := programs()
+	end()
 	res := Apps{Apps: []App{}, Updates: []Update{}}
+	limit, patience := 25*time.Second, 2*time.Minute
+	if a.Quick {
+		limit, patience = 6*time.Second, time.Minute
+	}
 	var wg sync.WaitGroup
 	wg.Add(1)
 	updated := make(chan []Update, 1)
 	go func() {
 		defer wg.Done()
-		c, cancel := context.WithTimeout(ctx, 60*time.Second)
+		defer lap("apps updates")()
+		c, cancel := context.WithTimeout(ctx, patience)
 		defer cancel()
 		l, err := findUpdates(c)
 		if err != nil && ctx.Err() == nil {
-			e.note("updates: " + err.Error())
+			e.Note("updates: " + err.Error())
+			res.Unknown = true
 		}
 		updated <- l
 	}()
-	limit := 25 * time.Second
-	if a.Quick {
-		limit = 6 * time.Second
-	}
 	measure, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	gate := make(chan struct{}, 4)
 	var mu sync.Mutex
 	done := 0
+	end = lap("apps sizes and icons")
+	var all sync.WaitGroup
 	for i := range list {
-		wg.Add(1)
-		gate <- struct{}{}
+		if gate <- struct{}{}; ctx.Err() != nil {
+			break
+		}
+		all.Add(1)
 		go func() {
-			defer func() { <-gate; wg.Done() }()
+			defer func() { <-gate; all.Done() }()
 			p := &list[i]
 			p.Icon = iconOf(p.picture)
 			if p.Bytes == 0 && ownFolder(p.location) && measure.Err() == nil {
@@ -88,6 +97,8 @@ func (e *Engine) scanApps(ctx context.Context, r *reporter, a jobArgs) (any, err
 			r.path.Store(p.Name)
 		}()
 	}
+	all.Wait()
+	end()
 	wg.Wait()
 	if ctx.Err() != nil {
 		return nil, nil
@@ -108,9 +119,7 @@ func (e *Engine) scanApps(ctx context.Context, r *reporter, a jobArgs) (any, err
 		}
 	}
 	sort.SliceStable(res.Apps, func(i, k int) bool { return res.Apps[i].Bytes > res.Apps[k].Bytes })
-	e.mu.Lock()
-	e.programs = by
-	e.mu.Unlock()
+	e.keep(ctx, func() { e.programs = by })
 	return res, nil
 }
 
@@ -141,7 +150,7 @@ func (e *Engine) runApps(ctx context.Context, r *reporter, a jobArgs) (any, erro
 			done = append(done, id)
 			r.count.Add(1)
 		} else {
-			e.note("update " + id + ": " + err.Error())
+			e.Note("update " + id + ": " + err.Error())
 		}
 		r.end(id, err)
 		r.at(float64(i+1) / float64(len(a.Items)))

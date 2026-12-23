@@ -4,3 +4,6 @@ out/
 __pycache__/
 *.exe
 /data/
+site/node_modules
+site/dist/
+site/data/

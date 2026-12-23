@@ -1,0 +1,33 @@
+# The website for Coolify. Base directory /site, the domain belongs to the service "site" on port 8080.
+# Coolify makes the key of the dashboard itself (SERVICE_PASSWORD_64_ADMIN) and shows it among the variables;
+# somewhere else, set ADMIN_KEY by hand. Without a key there is no dashboard.
+services:
+  site:
+    build:
+      context: ..
+      dockerfile: site/Dockerfile
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      - SERVICE_FQDN_SITE_8080
+      - ORIGIN_EN=${ORIGIN_EN:-https://clean.nabuxai.com}
+      - ORIGIN_FA=${ORIGIN_FA:-https://clean.nabuxai.ir}
+      - ADMIN_KEY=${SERVICE_PASSWORD_64_ADMIN}
+      # sorting files with a language model. The key is made here and never leaves; the gateway knows it by the
+      # fingerprint this service writes into its log when it starts (key_sha256 in its config)
+      - NABUGATE_KEY=${SERVICE_PASSWORD_64_NABUGATE}
+      - NABUGATE_URL=${NABUGATE_URL:-https://gate.nabuxai.com/v1}
+      - SORT_DAILY=${SORT_DAILY:-600}
+      # addresses of the mirrors in site/mirror, the only ones that may say who the visitor is
+      - MIRRORS=${MIRRORS:-}
+    volumes:
+      - site-data:/data
+    healthcheck:
+      test: ["CMD", "/site", "-health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+volumes:
+  site-data:

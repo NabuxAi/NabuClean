@@ -25,6 +25,7 @@ type Item struct {
 	Path     string `json:"path,omitempty"`
 	Icon     string `json:"icon,omitempty"`
 	Drive    string `json:"drive,omitempty"`
+	Kind     string `json:"kind,omitempty"` // many small files of this ending in one line
 }
 
 // Group holds the items of one kind.
@@ -51,6 +52,7 @@ type spot struct {
 	temp bool           // judge every entry of dir as a whole, see tempEntries
 	file bool           // dir is a single file
 	only string         // with temp: just this entry
+	kind string         // with temp: just the small files of this ending that may be somebody's own
 }
 
 type rule struct {

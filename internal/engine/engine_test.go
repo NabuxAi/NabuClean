@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -48,7 +49,10 @@ func newPC(t *testing.T) *pc {
 	for _, v := range set {
 		_ = os.MkdirAll(v, 0o755)
 	}
-	oldFolders := userFolders
+	oldFolders, oldFolder := userFolders, userFolder
+	userFolder = func(id string) string {
+		return map[string]string{"downloads": filepath.Join(home, "Downloads"), "desktop": filepath.Join(home, "Desktop"), "documents": filepath.Join(home, "Documents")}[id]
+	}
 	userFolders = func() []string { // the test never looks at the real folders of whoever runs it
 		var l []string
 		for _, n := range []string{"Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music"} {
@@ -58,7 +62,7 @@ func newPC(t *testing.T) *pc {
 	}
 	oldClock := clock
 	clock = func() time.Time { return time.Now().Add(30 * day) } // everything the test makes now is a month old
-	t.Cleanup(func() { env, clock, userFolders = old, oldClock, oldFolders })
+	t.Cleanup(func() { env, clock, userFolders, userFolder = old, oldClock, oldFolders, oldFolder })
 	t.Setenv("NC_BIN", filepath.Join(root, "bin"))
 	t.Setenv("USERPROFILE", home)
 	p.e = New(filepath.Join(root, "data"), func(ev Event) {
@@ -175,6 +179,8 @@ func TestCleanup(t *testing.T) {
 	source := p.put(L+"Temp/shop/app/package.json", 300)
 	unpacked := p.put(L+"Temp/nsx12.tmp/app-64.7z", 90000)
 	snip := p.put(L+"Packages/Snip/TempState/Recordings/take 1.mp4", 90000)
+	voice1, voice2 := p.put(L+"Temp/1a.tmp.wav", 700), p.put(L+"Temp/2B.TMP.WAV", 900)
+	voice3 := p.put(L+"Temp/3c.wav", 500, true)
 	tile := p.put(L+"Packages/Snip/TempState/tile.png", 1000)
 	outside := p.put("Precious/photo.jpg", 12345)
 	linked := link(t, p.path("Precious"), p.path(L+"Temp/setup/link"))
@@ -212,6 +218,10 @@ func TestCleanup(t *testing.T) {
 	if got := it["tmp:"+p.path(L+"Temp/rec")]; got.Bytes != 200000 || got.Selected || got.Note != "own" {
 		t.Errorf("recording %+v", got)
 	}
+	voices := "tmp:" + filepath.Join(p.path(L+"Temp"), "*.wav")
+	if got := it[voices]; got.Bytes != 1600 || got.Count != 2 || got.Kind != "wav" || got.Selected || got.Note != "own" {
+		t.Errorf("small recordings %+v", got)
+	}
 	if got := it["app:Google Chrome"]; got.Bytes != 96000 || !got.Selected {
 		t.Errorf("chrome %+v", got)
 	}
@@ -248,7 +258,7 @@ func TestCleanup(t *testing.T) {
 	o, _ := p.job("run", "cleanup", map[string]any{"items": ids})
 	out := o.(*Outcome)
 	gone(t, true, old1, old2, chrome, code, chat, shader, thumb, inet, unpacked, tile, p.path(L+"Temp/setup"))
-	gone(t, false, site, source, snip, fresh, half, half2, git, git2, worktree, film, keepMe, outside, cookies, logins, sw, chatData, notCache, explorer, mail, npm, system)
+	gone(t, false, voice1, voice2, voice3, site, source, snip, fresh, half, half2, git, git2, worktree, film, keepMe, outside, cookies, logins, sw, chatData, notCache, explorer, mail, npm, system)
 	gone(t, elevated(), winTemp)
 	gone(t, false, p.path(L+"Temp"), p.path(L+"Google/Chrome/User Data/Default/Cache"))
 	want := int64(5000 + 70000 + 90000 + 90000 + 6000 + 5000 + 1000 + 7000*3)
@@ -268,6 +278,9 @@ func TestCleanup(t *testing.T) {
 	// a second look finds nothing of it any more
 	r, _ = p.job("scan", "cleanup", nil)
 	it = items(r.(Cleanup))
+	p.job("run", "cleanup", map[string]any{"items": []string{voices}})
+	gone(t, true, voice1, voice2)
+	gone(t, false, voice3, site, film)
 	for _, id := range []string{"user_temp", "app:Google Chrome", "shader"} {
 		if _, ok := it[id]; ok {
 			t.Errorf("%s is still listed", id)
@@ -635,5 +648,128 @@ func TestPercent(t *testing.T) {
 	}
 	if !versionLess("4.18.2.1", "4.18.10.0") || versionLess("4.18.24090.11-0", "4.18.24080.9-0") {
 		t.Error("versions are compared as text")
+	}
+}
+
+// Folders with the same content are one decision, however many files lie in them.
+func TestDuplicateFolders(t *testing.T) {
+	p := newPC(t)
+	trip := func(at string, less ...string) {
+		for i := range 6 {
+			if n := fmt.Sprintf("day%d/IMG_%d.jpg", i%2, i); !slices.Contains(less, n) {
+				p.write(at+"/"+n, blob(int64(100+i), (70+i)<<10), 0)
+			}
+		}
+		if !slices.Contains(less, "notes.txt") {
+			p.write(at+"/notes.txt", []byte("a small file"), 0)
+		}
+		p.write(at+"/Thumbs.db", blob(int64(len(at)), 9<<10), 0) // Windows makes them, they say nothing
+	}
+	trip("Lib/Trip")
+	trip("Lib/Backup/Trip")
+	trip("Lib/Trip - Copy")
+	trip("Lib/Old phone", "day1/IMG_1.jpg", "notes.txt")     // day0 is complete, day1 is not
+	p.write("Lib/IMG_2.jpg", blob(102, 72<<10), 9*day)       // a single copy beside them
+	p.write("Lib/letters/a.bin", blob(7, 80<<10), 0)         // a set of its own
+	p.write("Lib/other/b.bin", blob(7, 80<<10), 0)           //
+	for _, d := range []string{"Lib/tool", "Lib/tool two"} { // two programs with a library in common
+		p.write(d+"/x.exe", blob(int64(len(d)), 90<<10), 0)
+		for i := range 3 {
+			p.write(fmt.Sprintf("%s/bin%d.dll", d, i), blob(int64(200+i), 90<<10), 0)
+			p.write(fmt.Sprintf("%s/data/pic%d.png", d, i), blob(int64(300+i), 90<<10), 0)
+		}
+	}
+	for _, d := range []string{"Lib/player", "Lib/Backup/player"} { // the same program twice
+		p.write(d+"/x.exe", blob(400, 90<<10), 0)
+		for i := range 4 {
+			p.write(fmt.Sprintf("%s/lib%d.dll", d, i), blob(int64(410+i), 90<<10), 0)
+		}
+	}
+	if _, err := p.e.Call("SaveSettings", []byte(`{"roots":[`+quoted(p.path("Lib"))+`]}`)); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := p.job("scan", "clutter", nil)
+	c := r.(Clutter)
+	show := func(l []FileRef) string {
+		var s []string
+		for _, f := range l {
+			rel, _ := filepath.Rel(p.path("Lib"), f.Path)
+			s = append(s, filepath.ToSlash(rel))
+		}
+		return strings.Join(s, " | ")
+	}
+	var got []string
+	for _, d := range c.Folders {
+		got = append(got, fmt.Sprintf("%d: %s", d.Files, show(d.Folders)))
+	}
+	if s := strings.Join(got, "\n"); s != "7: Trip | Backup/Trip | Trip - Copy\n5: player | Backup/player\n3: Trip/day0 | Old phone/day0" {
+		t.Errorf("folders:\n%s", s)
+	}
+	got = nil
+	for _, d := range c.Dups {
+		got = append(got, show(d.Files))
+	}
+	sort.Strings(got)
+	// the pictures of Trip only stand there with the copies outside the folders that exist twice
+	want := []string{"IMG_2.jpg | Trip/day0/IMG_2.jpg", "Old phone/day1/IMG_3.jpg | Trip/day1/IMG_3.jpg", "Old phone/day1/IMG_5.jpg | Trip/day1/IMG_5.jpg", "letters/a.bin | other/b.bin"}
+	for i := range got { // files of the same age stand by the length of their path
+		s := strings.Split(got[i], " | ")
+		sort.Strings(s)
+		got[i] = strings.Join(s, " | ")
+	}
+	sort.Strings(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("files:\n%s", strings.Join(got, "\n"))
+	}
+	if len(c.Alike) != 1 || show([]FileRef{{Path: c.Alike[0].A}, {Path: c.Alike[0].B}}) != "Trip | Old phone" || c.Alike[0].Same != 5 || c.Alike[0].Files != [2]int{7, 5} {
+		t.Errorf("alike: %+v", c.Alike)
+	}
+
+	// everything chosen by mistake: something of each stays, and no program is torn apart
+	all := []string{p.path("Lib/tool/bin0.dll")}
+	for _, d := range c.Folders {
+		for _, f := range d.Folders {
+			all = append(all, f.Path)
+		}
+	}
+	for _, d := range c.Dups {
+		for _, f := range d.Files {
+			all = append(all, f.Path)
+		}
+	}
+	was := inside(t, p.path("Lib"), false)
+	_, _ = p.job("run", "clutter", map[string]any{"trash": all})
+	contents := func(m map[string]string) map[string]bool {
+		s := map[string]bool{}
+		for k, v := range m {
+			if !strings.HasSuffix(k, "/") && !strings.HasSuffix(k, "Thumbs.db") {
+				s[v] = true
+			}
+		}
+		return s
+	}
+	if a, b := contents(was), contents(inside(t, p.path("Lib"), false)); len(a) != len(b) {
+		t.Errorf("%d different files before, %d after", len(a), len(b))
+	}
+
+	// the copies: they go, and with them nothing else
+	r, _ = p.job("scan", "clutter", nil)
+	c = r.(Clutter)
+	var copies []string
+	for _, d := range c.Folders {
+		for _, f := range d.Folders[1:] {
+			copies = append(copies, f.Path)
+		}
+	}
+	p.write("Lib/Trip/day0/new.txt", []byte("came in between"), 0) // Trip is not what it was
+	o, _ := p.job("run", "clutter", map[string]any{"trash": copies})
+	out := o.(*Outcome)
+	for _, f := range copies {
+		if exists(f) == slices.Contains(out.Items, f) {
+			t.Errorf("%s: there %v, reported %v", f, exists(f), out.Items)
+		}
+	}
+	if a, b := contents(was), contents(inside(t, p.path("Lib"), false)); len(a)+1 != len(b) {
+		t.Errorf("%d different files before, %d after", len(a), len(b))
 	}
 }

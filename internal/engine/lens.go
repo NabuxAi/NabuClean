@@ -60,16 +60,14 @@ func (e *Engine) scanLens(ctx context.Context, r *reporter, a jobArgs) (any, err
 	t, err := fastTree(ctx, r, root) // reads the table of contents of the drive at once, when Windows lets us
 	if err != nil {
 		if !errors.Is(err, errSlowWay) {
-			e.note("fast map of " + root + ": " + err.Error())
+			e.Note("fast map of " + root + ": " + err.Error())
 		}
 		t = walkTree(ctx, r, root, used)
 	}
 	if ctx.Err() != nil {
 		return nil, nil
 	}
-	e.mu.Lock()
-	e.tree = t
-	e.mu.Unlock()
+	e.keep(ctx, func() { e.tree = t })
 	d := t.dirs[key(root)]
 	if d == nil {
 		d = &dirTotal{}
@@ -297,9 +295,7 @@ func (e *Engine) scanCloud(ctx context.Context, r *reporter, _ jobArgs) (any, er
 		res.Accounts = append(res.Accounts, a)
 		r.at(float64(i+1) / float64(len(roots)))
 	}
-	e.mu.Lock()
-	e.cloud = files
-	e.mu.Unlock()
+	e.keep(ctx, func() { e.cloud = files })
 	return res, nil
 }
 
