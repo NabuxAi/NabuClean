@@ -68,6 +68,7 @@ type Engine struct {
 	startup  map[string]startupEntry
 	programs map[string]program
 	procs    map[string][]uint32
+	names    []NameServer // as measured last
 	tasksRun map[string]int64
 	memo     memo
 	latest   News
@@ -176,6 +177,10 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		return struct{}{}, openSettings(a.URI)
 	case "Startup":
 		return e.setStartup(a.ID, a.Enabled)
+	case "Holders":
+		return e.holders(a.Path)
+	case "Names":
+		return e.setNames(context.Background(), a.ID)
 	case "Switch":
 		return e.setSwitches(a.IDs, a.Enabled)
 	case "Quit":

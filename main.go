@@ -79,6 +79,11 @@ func (a *App) call(method string, args json.RawMessage) (any, error) {
 		_ = json.Unmarshal(args, &q)
 		p, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: q.Title})
 		return map[string]string{"path": p}, err
+	case "PickFile":
+		var q struct{ Title string }
+		_ = json.Unmarshal(args, &q)
+		p, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{Title: q.Title, ResolvesAliases: false})
+		return map[string]string{"path": p}, err
 	}
 	return a.engine.Call(method, args)
 }

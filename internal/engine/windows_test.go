@@ -17,12 +17,50 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
+// The network card of the PC is not a toy.
+const canPlayNetwork = false
+
+func playNetwork(adapter) {}
+
 func TestMain(m *testing.M) {
 	if os.Getenv("NC_SLEEP") != "" { // plays an app that runs in the background
 		time.Sleep(60 * time.Second)
 		return
 	}
+	if p := os.Getenv("NC_HOLD"); p != "" { // plays an app that has a file open
+		f, err := os.Open(p)
+		if err != nil {
+			os.Exit(3)
+		}
+		fmt.Println("open")
+		time.Sleep(60 * time.Second)
+		f.Close()
+		return
+	}
 	os.Exit(m.Run())
+}
+
+// onWine: the tests also run in a copy of Windows that does not know everything the real one does.
+func onWine() bool { return windows.NewLazySystemDLL("ntdll.dll").NewProc("wine_get_version").Find() == nil }
+
+// holdOpen lets another program open the file until the answer is called.
+func holdOpen(t *testing.T, path string) func() {
+	t.Helper()
+	c := exec.Command(os.Args[0])
+	c.Env = append(os.Environ(), "NC_HOLD="+path)
+	out, err := c.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := out.Read(make([]byte, 4)); err != nil {
+		t.Fatal("the other program could not open the file: ", err)
+	}
+	end := func() { _ = c.Process.Kill(); _ = c.Wait() }
+	t.Cleanup(end)
+	return end
 }
 
 func TestSystem(t *testing.T) {
@@ -335,5 +373,13 @@ func TestReading(t *testing.T) {
 	h.Close()
 	if inUse(dir) {
 		t.Error("the index is closed")
+	}
+}
+
+func TestAdapter(t *testing.T) {
+	a, ok := mainAdapter()
+	t.Logf("%v %+v", ok, a)
+	if ok && (a.guid == "" || a.name == "") {
+		t.Error("a network card without a name")
 	}
 }

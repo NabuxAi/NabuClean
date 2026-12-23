@@ -192,6 +192,47 @@ func syncRoots() []CloudAccount                     { return nil }
 func setOnlineOnly(string) error                    { return errElsewhere }
 func isOnlineOnly(string) bool                      { return false }
 
+func events(string, string, int) ([]string, error) { return nil, errElsewhere }
+func faces(context.Context, []string, time.Duration, func(string)) map[string]face {
+	return nil
+}
+
+type face struct{ name, maker, icon string }
+
+// a network card for the tests
+const canPlayNetwork = true
+
+var testNet adapter
+
+func playNetwork(a adapter)        { testNet = a }
+func mainAdapter() (adapter, bool) { return testNet, testNet.name != "" }
+func flushNames()                  {}
+func setServers(_, list string, six bool) error {
+	if !six {
+		if testNet.set4 = list; list != "" {
+			testNet.four = strings.Split(list, ",")
+		}
+	}
+	return nil
+}
+
+// testHeld says who holds a file in the tests: path to name.
+var testHeld = map[string]string{}
+
+func heldBySomebody(files, dirs []string) ([]Holder, map[string][]uint32, error) {
+	var l []Holder
+	parts := map[string][]uint32{}
+	for _, f := range append(files, dirs...) {
+		if n := testHeld[f]; n != "" {
+			if len(parts[n]) == 0 {
+				l = append(l, Holder{ID: n, Name: n, Count: 1, System: n == "System"})
+			}
+			parts[n] = append(parts[n], uint32(1000+len(parts[n])))
+		}
+	}
+	return l, parts, nil
+}
+
 func windowsBuild() int { return 26300 }
 func tellWindows()      {}
 func copilotGone() bool { return !regHas(true, "copilot") }
