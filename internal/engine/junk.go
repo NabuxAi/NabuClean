@@ -37,6 +37,14 @@ func (t tempEntry) free(age time.Duration) bool {
 }
 func (t tempEntry) apart() bool { return t.bytes >= bigTemp || t.own }
 
+// kind is the ending of a small file that may be somebody's own. Some programs leave dozens of them, and they share a line.
+func (t tempEntry) kind() string {
+	if !t.own || t.dir || t.bytes >= bigTemp {
+		return ""
+	}
+	return strings.ToLower(strings.TrimPrefix(filepath.Ext(t.name), "."))
+}
+
 // tempEntries looks into every entry of a temp folder. A folder goes only as a whole: when a single file in it is
 // recent, some program still works with it.
 func tempEntries(ctx context.Context, s spot) []tempEntry {
@@ -49,7 +57,7 @@ func tempEntries(ctx context.Context, s spot) []tempEntry {
 	var wg sync.WaitGroup
 	gate := make(chan struct{}, 6)
 	for _, x := range list {
-		if s.only != "" && x.name != s.only {
+		if (s.only != "" && x.name != s.only) || (s.kind != "" && (x.dir || !strings.HasSuffix(strings.ToLower(x.name), "."+s.kind))) {
 			continue
 		}
 		if ctx.Err() != nil {
@@ -188,7 +196,15 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 				}
 				r.on(s.dir)
 				if s.temp {
-					for _, t := range tempEntries(ctx, s) {
+					list := tempEntries(ctx, s)
+					alike := map[string]int{}
+					for _, t := range list {
+						if k := t.kind(); k != "" && t.free(s.age) && !e.excluded(t.path) {
+							alike[k]++
+						}
+					}
+					lines := map[string]*rule{}
+					for _, t := range list {
 						if !t.free(s.age) || e.excluded(t.path) {
 							continue
 						}
@@ -197,10 +213,20 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 							if t.own {
 								note = "own"
 							}
-							q := &rule{group: "system", bytes: t.bytes, Item: Item{ID: "tmp:" + t.path, Name: t.name, Bytes: t.bytes, Count: t.count, Note: note, Path: t.path, Admin: u.Admin, Locked: u.Locked}}
 							s2 := s
+							if k := t.kind(); alike[k] > 1 {
+								if q := lines[k]; q != nil {
+									q.Bytes += t.bytes
+									q.bytes += t.bytes
+									q.Count += t.count
+									continue
+								}
+								s2.kind = k
+								lines[k] = &rule{group: "system", bytes: t.bytes, spots: []spot{s2}, Item: Item{ID: "tmp:" + filepath.Join(s.dir, "*."+k), Kind: k, Bytes: t.bytes, Count: t.count, Note: note, Path: s.dir, Admin: u.Admin, Locked: u.Locked}}
+								continue
+							}
 							s2.only = t.name
-							q.spots = []spot{s2}
+							q := &rule{group: "system", bytes: t.bytes, spots: []spot{s2}, Item: Item{ID: "tmp:" + t.path, Name: t.name, Bytes: t.bytes, Count: t.count, Note: note, Path: t.path, Admin: u.Admin, Locked: u.Locked}}
 							mu.Lock()
 							extra = append(extra, q)
 							mu.Unlock()
@@ -210,6 +236,11 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 						u.Count += t.count
 						r.on(t.path)
 					}
+					mu.Lock()
+					for _, q := range lines {
+						extra = append(extra, q)
+					}
+					mu.Unlock()
 					continue
 				}
 				b, n := s.measure(ctx, r.on)
@@ -352,7 +383,7 @@ func (e *Engine) wipeSpot(ctx context.Context, s spot, gone func(entry), skipped
 			if ctx.Err() != nil {
 				return
 			}
-			if !t.free(s.age) || e.excluded(t.path) || (s.only == "" && t.apart()) {
+			if !t.free(s.age) || e.excluded(t.path) || (s.only == "" && t.apart() && (s.kind == "" || t.kind() != s.kind)) {
 				continue
 			}
 			if t.dir && !t.link {

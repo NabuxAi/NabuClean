@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -351,6 +352,32 @@ func (r *reporter) at(p float64) {
 		}
 	}
 }
+
+// laps remembers how long the parts of the scans took. The self-test puts the times into its report.
+var laps struct {
+	sync.Mutex
+	m map[string]float64
+}
+
+func lap(name string) (end func()) {
+	start := time.Now()
+	return func() {
+		laps.Lock()
+		defer laps.Unlock()
+		if laps.m == nil {
+			laps.m = map[string]float64{}
+		}
+		laps.m[name] = float64(time.Since(start).Milliseconds()) / 1000
+	}
+}
+
+// Laps gives the seconds every part took the last time.
+func Laps() map[string]float64 {
+	laps.Lock()
+	defer laps.Unlock()
+	return maps.Clone(laps.m)
+}
+
 func (r *reporter) on(path string) { r.path.Store(filepath.Base(path)) }
 func (r *reporter) begin(item string) {
 	r.mu.Lock()

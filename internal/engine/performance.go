@@ -62,7 +62,9 @@ var upkeep = []struct {
 func (e *Engine) scanPerformance(ctx context.Context, r *reporter, _ jobArgs) (any, error) {
 	p := Performance{Recommended: []string{}, Tasks: []Task{}, Startup: []Startup{}, Processes: []Process{}}
 	r.path.Store("Run")
-	list := startupEntries()
+	end := lap("startup")
+	list := startupEntries(ctx, r)
+	end()
 	e.mu.Lock()
 	e.startup = map[string]startupEntry{}
 	for _, s := range list {
@@ -79,7 +81,9 @@ func (e *Engine) scanPerformance(ctx context.Context, r *reporter, _ jobArgs) (a
 		return nil, nil
 	}
 	var parts map[string][]uint32
+	end = lap("processes")
 	p.Processes, parts = processes(ctx, r)
+	end()
 	e.mu.Lock()
 	e.procs = parts
 	e.mu.Unlock()

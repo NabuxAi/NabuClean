@@ -228,7 +228,7 @@ func selfTest(out, dir string) error {
 		}
 		steps = append(steps, step{m, time.Since(t).Seconds(), ev.Error, ev.Stopped, engine.Digest(ev.Result)})
 	}
-	b, err := json.MarshalIndent(map[string]any{"info": info, "steps": steps}, "", " ")
+	b, err := json.MarshalIndent(map[string]any{"info": info, "steps": steps, "laps": engine.Laps()}, "", " ")
 	if err != nil {
 		return err
 	}

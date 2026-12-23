@@ -178,8 +178,8 @@ func runTask(_ context.Context, _ *reporter, id string) error {
 
 type startupEntry struct{ Startup }
 
-func startupEntries() []startupEntry { return nil }
-func (startupEntry) turn(bool) error { return errElsewhere }
+func startupEntries(context.Context, *reporter) []startupEntry { return nil }
+func (startupEntry) turn(bool) error                           { return errElsewhere }
 func processes(context.Context, *reporter) ([]Process, map[string][]uint32) {
 	return []Process{}, nil
 }

@@ -2,14 +2,17 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"image"
 	"image/color"
 	"image/png"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -125,6 +128,8 @@ func readIcon(file string, index int) string {
 }
 
 func bitmap(h uintptr) []byte {
+	runtime.LockOSThread() // Windows wants the drawing area back from the thread that took it
+	defer runtime.UnlockOSThread()
 	dc, _, _ := procGetDC.Call(0)
 	if dc == 0 {
 		return nil
@@ -190,6 +195,71 @@ func described(file string) (name, maker string) {
 		name = read("ProductName")
 	}
 	return name, maker
+}
+
+// face is what a program file shows of itself.
+type face struct{ name, maker, icon string }
+
+var faceMemory = struct {
+	sync.Mutex
+	m map[string]face
+}{m: map[string]face{}}
+
+// faces asks many program files for their name, maker and picture. Windows looks a file over for viruses when it is
+// opened, which can take a second each on a busy PC. So a few are opened side by side, and nobody waits longer than the
+// limit. What comes later is known the next time. The answers are found under the path in small letters.
+func faces(ctx context.Context, files []string, limit time.Duration, seen func(string)) map[string]face {
+	type answer struct {
+		key string
+		face
+	}
+	out := map[string]face{}
+	var ask []string
+	faceMemory.Lock()
+	for _, f := range files {
+		k := strings.ToLower(f)
+		if _, twice := out[k]; twice || f == "" {
+			continue
+		}
+		x, known := faceMemory.m[k]
+		if out[k] = x; !known {
+			ask = append(ask, f)
+		}
+	}
+	faceMemory.Unlock()
+	c, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	found := make(chan answer, len(ask))
+	gate := make(chan struct{}, 8)
+	go func() {
+		for _, f := range ask {
+			select {
+			case gate <- struct{}{}:
+			case <-c.Done():
+				return
+			}
+			go func() {
+				defer func() { <-gate }()
+				a := answer{key: strings.ToLower(f)}
+				a.name, a.maker = described(f)
+				a.icon = iconOf(f)
+				faceMemory.Lock()
+				faceMemory.m[a.key] = a.face
+				faceMemory.Unlock()
+				found <- a
+			}()
+		}
+	}()
+	for range ask {
+		select {
+		case a := <-found:
+			out[a.key] = a.face
+			seen(a.key)
+		case <-c.Done():
+			return out
+		}
+	}
+	return out
 }
 
 func hex4(v uint16) string {

@@ -179,6 +179,8 @@ func TestCleanup(t *testing.T) {
 	source := p.put(L+"Temp/shop/app/package.json", 300)
 	unpacked := p.put(L+"Temp/nsx12.tmp/app-64.7z", 90000)
 	snip := p.put(L+"Packages/Snip/TempState/Recordings/take 1.mp4", 90000)
+	voice1, voice2 := p.put(L+"Temp/1a.tmp.wav", 700), p.put(L+"Temp/2B.TMP.WAV", 900)
+	voice3 := p.put(L+"Temp/3c.wav", 500, true)
 	tile := p.put(L+"Packages/Snip/TempState/tile.png", 1000)
 	outside := p.put("Precious/photo.jpg", 12345)
 	linked := link(t, p.path("Precious"), p.path(L+"Temp/setup/link"))
@@ -216,6 +218,10 @@ func TestCleanup(t *testing.T) {
 	if got := it["tmp:"+p.path(L+"Temp/rec")]; got.Bytes != 200000 || got.Selected || got.Note != "own" {
 		t.Errorf("recording %+v", got)
 	}
+	voices := "tmp:" + filepath.Join(p.path(L+"Temp"), "*.wav")
+	if got := it[voices]; got.Bytes != 1600 || got.Count != 2 || got.Kind != "wav" || got.Selected || got.Note != "own" {
+		t.Errorf("small recordings %+v", got)
+	}
 	if got := it["app:Google Chrome"]; got.Bytes != 96000 || !got.Selected {
 		t.Errorf("chrome %+v", got)
 	}
@@ -252,7 +258,7 @@ func TestCleanup(t *testing.T) {
 	o, _ := p.job("run", "cleanup", map[string]any{"items": ids})
 	out := o.(*Outcome)
 	gone(t, true, old1, old2, chrome, code, chat, shader, thumb, inet, unpacked, tile, p.path(L+"Temp/setup"))
-	gone(t, false, site, source, snip, fresh, half, half2, git, git2, worktree, film, keepMe, outside, cookies, logins, sw, chatData, notCache, explorer, mail, npm, system)
+	gone(t, false, voice1, voice2, voice3, site, source, snip, fresh, half, half2, git, git2, worktree, film, keepMe, outside, cookies, logins, sw, chatData, notCache, explorer, mail, npm, system)
 	gone(t, elevated(), winTemp)
 	gone(t, false, p.path(L+"Temp"), p.path(L+"Google/Chrome/User Data/Default/Cache"))
 	want := int64(5000 + 70000 + 90000 + 90000 + 6000 + 5000 + 1000 + 7000*3)
@@ -272,6 +278,9 @@ func TestCleanup(t *testing.T) {
 	// a second look finds nothing of it any more
 	r, _ = p.job("scan", "cleanup", nil)
 	it = items(r.(Cleanup))
+	p.job("run", "cleanup", map[string]any{"items": []string{voices}})
+	gone(t, true, voice1, voice2)
+	gone(t, false, voice3, site, film)
 	for _, id := range []string{"user_temp", "app:Google Chrome", "shader"} {
 		if _, ok := it[id]; ok {
 			t.Errorf("%s is still listed", id)

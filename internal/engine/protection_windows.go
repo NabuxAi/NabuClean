@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"os/exec"
 	"path/filepath"
@@ -11,7 +12,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unsafe"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -46,6 +49,47 @@ func regExists(root registry.Key, path string) bool {
 	return true
 }
 
+var (
+	wscapi        = windows.NewLazySystemDLL("wscapi.dll")
+	procWscHealth = wscapi.NewProc("WscGetSecurityProviderHealth")
+)
+
+// health asks Windows Security how a part of the protection does: "ok", "bad" or, without an answer, "unknown".
+// 1 is the firewall and 4 the antivirus. This answers at once, while Windows Management can take minutes on a busy PC.
+func health(part uint32) string {
+	if procWscHealth.Find() != nil {
+		return "unknown"
+	}
+	state := uint32(9)
+	if hr, _, _ := procWscHealth.Call(uintptr(part), uintptr(unsafe.Pointer(&state))); uint32(hr) != 0 { // 1: the service sleeps
+		return "unknown"
+	}
+	switch state {
+	case 0:
+		return "ok"
+	case 2, 3:
+		return "bad"
+	}
+	return "unknown"
+}
+
+// signatureDate reads from the registry when Windows Defender last got news about viruses.
+func signatureDate() int64 {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows Defender\Signature Updates`, registry.QUERY_VALUE|registry.WOW64_64KEY)
+	if err != nil {
+		return 0
+	}
+	defer k.Close()
+	for _, n := range []string{"AVSignatureApplied", "SignaturesLastUpdated"} {
+		if b, _, err := k.GetBinaryValue(n); err == nil && len(b) == 8 {
+			if t := fileTime(binary.LittleEndian.Uint64(b)); !t.IsZero() && t.Year() > 2015 {
+				return t.Unix()
+			}
+		}
+	}
+	return 0
+}
+
 func guards() []guard {
 	put := func(p *Protection, mu *sync.Mutex, c Check) {
 		mu.Lock()
@@ -54,27 +98,33 @@ func guards() []guard {
 	}
 	return []guard{
 		{"Windows Defender", func(p *Protection, mu *sync.Mutex) {
-			av := Check{ID: "antivirus", State: "unknown", URI: "windowsdefender://threatsettings"}
+			defer lap("antivirus")()
+			av := Check{ID: "antivirus", State: health(4), URI: "windowsdefender://threatsettings"}
 			sig := Check{ID: "signatures", State: "unknown", URI: "windowsdefender://threat"}
+			fresh := func(t int64) {
+				if t <= 0 {
+					return
+				}
+				if sig.Value, sig.State = t, "ok"; clock().Unix()-t > 5*24*3600 {
+					sig.State = "warn"
+				}
+			}
 			var quick int64
-			if rows, err := ask(12*time.Second, defenderSpace, "SELECT * FROM MSFT_MpComputerStatus", "RealTimeProtectionEnabled", "AntivirusEnabled", "AntivirusSignatureLastUpdated", "QuickScanEndTime", "FullScanEndTime"); err == nil && len(rows) > 0 {
+			if rows, err := ask(16*time.Second, defenderSpace, "SELECT * FROM MSFT_MpComputerStatus", "RealTimeProtectionEnabled", "AntivirusEnabled", "AntivirusSignatureLastUpdated", "QuickScanEndTime", "FullScanEndTime"); err == nil && len(rows) > 0 {
 				s := rows[0]
 				if yes(s["AntivirusEnabled"]) {
 					av.State = "bad"
 					if yes(s["RealTimeProtectionEnabled"]) {
 						av.State = "ok"
 					}
-					if t := moment(s["AntivirusSignatureLastUpdated"]); t > 0 {
-						sig.Value, sig.State = t, "ok"
-						if clock().Unix()-t > 5*24*3600 {
-							sig.State = "warn"
-						}
-					}
+					fresh(moment(s["AntivirusSignatureLastUpdated"]))
 				}
 				quick = max(moment(s["QuickScanEndTime"]), moment(s["FullScanEndTime"]))
+			} else if av.State == "ok" {
+				fresh(signatureDate())
 			}
 			if av.State != "ok" { // another antivirus may do the work
-				if rows, err := ask(8*time.Second, `root\SecurityCenter2`, "SELECT * FROM AntiVirusProduct", "displayName", "productState"); err == nil {
+				if rows, err := ask(6*time.Second, `root\SecurityCenter2`, "SELECT * FROM AntiVirusProduct", "displayName", "productState"); err == nil {
 					for _, a := range rows {
 						st := number(a["productState"])
 						if st&0x1000 != 0 {
@@ -97,12 +147,13 @@ func guards() []guard {
 			put(p, mu, sig)
 		}},
 		{"MpThreatDetection", func(p *Protection, mu *sync.Mutex) {
+			defer lap("threats")()
 			c := Check{ID: "threats", State: "unknown", URI: "windowsdefender://threat"}
-			rows, err := ask(12*time.Second, defenderSpace, "SELECT * FROM MSFT_MpThreat", "ThreatID", "ThreatName", "IsActive", "Resources")
+			rows, err := ask(18*time.Second, defenderSpace, "SELECT * FROM MSFT_MpThreat", "ThreatID", "ThreatName", "IsActive", "Resources")
 			if err == nil {
 				c.State = "ok"
 				when := map[int64]int64{}
-				if l, err := ask(8*time.Second, defenderSpace, "SELECT * FROM MSFT_MpThreatDetection", "ThreatID", "InitialDetectionTime"); err == nil {
+				if l, err := ask(5*time.Second, defenderSpace, "SELECT * FROM MSFT_MpThreatDetection", "ThreatID", "InitialDetectionTime"); err == nil {
 					for _, d := range l {
 						id := number(d["ThreatID"])
 						when[id] = max(when[id], moment(d["InitialDetectionTime"]))
@@ -150,9 +201,10 @@ func guards() []guard {
 				}
 			}
 			if !known {
-				c.State = "unknown"
+				c.State = health(1)
 			}
-			if c.State == "bad" { // another firewall may stand in
+			if c.State == "bad" && health(1) == "ok" { // another firewall stands in
+				c.State = "ok"
 				if rows, err := ask(8*time.Second, `root\SecurityCenter2`, "SELECT * FROM FirewallProduct", "displayName", "productState"); err == nil {
 					for _, a := range rows {
 						if number(a["productState"])&0x1000 != 0 {
@@ -190,6 +242,7 @@ func guards() []guard {
 			put(p, mu, b)
 		}},
 		{"WindowsUpdate", func(p *Protection, mu *sync.Mutex) {
+			defer lap("updates")()
 			c := Check{ID: "updates", State: "unknown", URI: "ms-settings:windowsupdate"}
 			if t := lastUpdate(); t > 0 {
 				c.Value, c.State = t, "ok"
@@ -200,6 +253,7 @@ func guards() []guard {
 			put(p, mu, c)
 		}},
 		{"PhysicalDisk", func(p *Protection, mu *sync.Mutex) {
+			defer lap("disks")()
 			d := disks()
 			mu.Lock()
 			p.Disks = append([]Disk{}, d...)
@@ -287,11 +341,105 @@ func lastUpdate() int64 {
 
 var diskNumber = regexp.MustCompile(`(?i)\\Device\\Harddisk(\d+)\\DR`)
 
+// rawDisk is what a drive tells about itself.
+type rawDisk struct {
+	name, kind string
+	size       int64
+	bus        uint32
+	failing    bool // the drive itself expects to fail soon
+}
+
+// askDisk asks the drive with this number directly. No administrator rights are needed for these questions.
+func askDisk(n int) (rawDisk, bool) {
+	h, err := windows.CreateFile(u16(`\\.\PhysicalDrive`+strconv.Itoa(n)), 0, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		return rawDisk{}, false
+	}
+	defer windows.CloseHandle(h)
+	var d rawDisk
+	var got uint32
+	out := make([]byte, 1024)
+	question := func(property uint32) bool { // IOCTL_STORAGE_QUERY_PROPERTY
+		in := make([]byte, 12)
+		binary.LittleEndian.PutUint32(in, property)
+		return windows.DeviceIoControl(h, 0x2D1400, &in[0], uint32(len(in)), &out[0], uint32(len(out)), &got, nil) == nil
+	}
+	if question(0) && got >= 36 { // StorageDeviceProperty
+		word := func(at uint32) string {
+			o := binary.LittleEndian.Uint32(out[at:])
+			if o == 0 || o >= got {
+				return ""
+			}
+			e := o
+			for e < got && out[e] != 0 {
+				e++
+			}
+			return strings.Join(strings.Fields(string(out[o:e])), " ")
+		}
+		d.name = strings.TrimSpace(word(12) + " " + word(16))
+		d.bus = binary.LittleEndian.Uint32(out[28:])
+	}
+	if question(7) && got >= 9 { // StorageDeviceSeekPenaltyProperty
+		if d.kind = "SSD"; out[8] != 0 {
+			d.kind = "HDD"
+		}
+	}
+	if windows.DeviceIoControl(h, 0x700A0, nil, 0, &out[0], uint32(len(out)), &got, nil) == nil && got >= 32 { // IOCTL_DISK_GET_DRIVE_GEOMETRY_EX
+		d.size = int64(binary.LittleEndian.Uint64(out[24:]))
+	}
+	if windows.DeviceIoControl(h, 0x2D1100, nil, 0, &out[0], uint32(len(out)), &got, nil) == nil && got >= 4 { // IOCTL_STORAGE_PREDICT_FAILURE
+		d.failing = binary.LittleEndian.Uint32(out) != 0
+	}
+	return d, true
+}
+
+// askDisks asks all drives side by side. A broken one may keep its answer back, so nobody waits longer than the limit.
+func askDisks(limit time.Duration) map[int]rawDisk {
+	type answer struct {
+		n  int
+		d  rawDisk
+		ok bool
+	}
+	const most = 32
+	found := make(chan answer, most)
+	for n := range most {
+		go func() { d, ok := askDisk(n); found <- answer{n, d, ok} }()
+	}
+	out := map[int]rawDisk{}
+	end := time.After(limit)
+	for range most {
+		select {
+		case a := <-found:
+			if a.ok {
+				out[a.n] = a.d
+			}
+		case <-end:
+			return out
+		}
+	}
+	return out
+}
+
 // disks lists the physical drives with their health and the read errors Windows has written down lately.
 func disks() []Disk {
-	rows, err := ask(10*time.Second, `root\Microsoft\Windows\Storage`, "SELECT * FROM MSFT_PhysicalDisk", "DeviceId", "FriendlyName", "MediaType", "Size", "HealthStatus", "BusType")
-	if err != nil {
-		return nil
+	raw := make(chan map[int]rawDisk, 1)
+	go func() { raw <- askDisks(5 * time.Second) }()
+	rows, err := ask(15*time.Second, `root\Microsoft\Windows\Storage`, "SELECT * FROM MSFT_PhysicalDisk", "DeviceId", "FriendlyName", "MediaType", "Size", "HealthStatus", "BusType")
+	own := <-raw
+	if err != nil { // then what the drives say themselves has to do
+		for n, d := range own {
+			if d.size == 0 || d.bus == 14 || d.bus == 15 { // an empty card reader, or a drive that is only a file
+				continue
+			}
+			kind := int64(0)
+			switch d.kind {
+			case "HDD":
+				kind = 3
+			case "SSD":
+				kind = 4
+			}
+			rows = append(rows, map[string]any{"DeviceId": int64(n), "FriendlyName": d.name, "MediaType": kind, "Size": d.size, "HealthStatus": int64(0), "BusType": int64(d.bus)})
+		}
 	}
 	errorsOn := map[int]int64{}
 	if l, err := events("System", `*[System[Provider[@Name='disk'] and (EventID=7 or EventID=154) and TimeCreated[timediff(@SystemTime) <= 2592000000]]]`, 5000); err == nil {
@@ -317,7 +465,7 @@ func disks() []Disk {
 			d.Kind = "SSD"
 		}
 		switch h := number(r["HealthStatus"]); {
-		case h == 2 || d.Errors >= 5:
+		case h == 2 || d.Errors >= 5 || own[n].failing:
 			d.State = "bad"
 		case h == 1 || d.Errors > 0:
 			d.State = "warn"
