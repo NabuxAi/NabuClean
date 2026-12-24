@@ -58,20 +58,43 @@ if (LIVE) {
 
 liquid(document.querySelector('.bar-in'), { radius: 31, bezel: 18, thick: 22, blur: 7, saturate: 1.6 });
 
-// download
+// download: an email address first, then a link of one's own
 const phone = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
-if (phone) root.classList.add('on-phone');
-document.querySelectorAll('[data-get]').forEach((a) => a.addEventListener('click', (e) => {
-  if (phone) { e.preventDefault(); document.getElementById('download').scrollIntoView({ behavior: LIVE ? 'smooth' : 'auto' }); return; }
-  const round = document.querySelector('.round'), word = round.querySelector('.word');
-  round.classList.add('go');
+const form = document.querySelector('.ask'), field = form.querySelector('#email'), bad = form.querySelector('.wrong');
+const round = form.querySelector('.round'), word = round.querySelector('.word'), says = JSON.parse(form.dataset.says);
+if (phone) { root.classList.add('on-phone'); word.textContent = round.dataset.phone; }
+form.noValidate = true; // our own words, in the language of the page
+let link = '', busy = false;
+const wrong = (why) => { bad.textContent = why ? says[why] || says.later : ''; field.setAttribute('aria-invalid', !!why); if (why) field.focus(); };
+const fetchIt = () => {
+  round.classList.remove('go'); void round.offsetWidth; round.classList.add('go');
   word.textContent = round.dataset.again;
-}));
+  location.href = link;
+};
+document.querySelectorAll('a[data-get]').forEach((a) => a.addEventListener('click', () => { if (!phone && !link) setTimeout(() => field.focus({ preventScroll: true }), 60); })); // after the browser has gone to the chapter
+field.addEventListener('input', () => { if (bad.textContent) wrong(''); });
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (busy) return;
+  if (link) { fetchIt(); return; }
+  if (!field.value.trim() || !field.checkValidity()) { wrong('email'); return; }
+  busy = true; wrong(''); form.classList.add('wait');
+  let r, a = {};
+  try { r = await fetch(form.action, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams(new FormData(form)) }); a = await r.json(); } catch { /* no answer, or one that is not ours */ }
+  busy = false; form.classList.remove('wait');
+  if (!r || !r.ok || !a.url) { wrong(a.error || 'later'); return; }
+  link = new URL(a.url, location.href).href;
+  form.classList.add('done');
+  form.querySelector('[data-link]').href = link;
+  form.querySelector('[data-copy]').dataset.copy = link;
+  form.querySelector(phone ? '.send' : '.got').hidden = false;
+  if (phone) document.getElementById('download').scrollIntoView(); else fetchIt();
+});
 document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(b.dataset.copy); const old = b.textContent; b.textContent = b.dataset.done; setTimeout(() => { b.textContent = old; }, 1800); } catch { getSelection().selectAllChildren(b.previousElementSibling); }
 }));
 const share = document.querySelector('[data-share]');
-if (share) { if (!navigator.share) share.remove(); else share.addEventListener('click', () => navigator.share({ title: document.title, url: location.href.split('#')[0] }).catch(() => {})); }
+if (!navigator.share) share.remove(); else share.addEventListener('click', () => navigator.share({ title: document.title, url: link }).catch(() => {}));
 
 // "Watch it work" goes to the point where the film begins
 document.querySelectorAll('[data-see]').forEach((a) => a.addEventListener('click', (e) => { if (!LIVE) return; e.preventDefault(); scrollTo({ top: innerHeight * 1.56, behavior: 'smooth' }); }));

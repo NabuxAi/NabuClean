@@ -40,7 +40,8 @@ Glass: 9 % white, a 1 px light edge that is brightest at the top left, blur behi
 
 ## Components
 
-- **Button**: white, dark text, 56 px high. The only filled button; it always means download. Hover lifts the brightness, focus shows a 3 px ring.
+- **Button**: white, dark text, 56 px high. The only filled button; it always means download and leads to the field. Hover lifts the brightness, focus shows a 3 px ring.
+- **Field**: dark glass, 60 px high, light edge, label above it. One on the page: the email address before the download. What is wrong stands right under it.
 - **Quiet button**: glass, white text.
 - **Round button**: the one of the program, only in the download chapter.
 - **Row**: icon, name, explanation, state. Same rows as in the program.

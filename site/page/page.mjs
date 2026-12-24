@@ -20,7 +20,7 @@ const I = {
 };
 const icon = (n, s = 20) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${I[n]}</svg>`;
 const art = (name, cls = '') => `<div class="art ${cls}" data-art="${name}"><img src="${m(`${name}.webp`)}" width="512" height="512" alt="" loading="lazy" decoding="async"></div>`;
-const get = (t, cls = '') => `<a class="btn get ${cls}" href="{download}" data-get>${icon('win', 21)}<span>${t.hero.get}</span></a>`;
+const get = (t, cls = '') => `<a class="btn get ${cls}" href="#download" data-get>${icon('win', 21)}<span>${t.hero.get}</span></a>`;
 const lines = (a) => (Array.isArray(a) ? a : [a]).map((l) => `<span class="line"><span>${esc(l)}</span></span>`).join(' ');
 const head = (t, k, tag = 'h2') => `<p class="name">${esc(t[k].name)}</p><${tag}>${lines(t[k].h)}</${tag}>`;
 
@@ -150,8 +150,17 @@ const down = (t) => `
 <section class="down" id="download" data-sky="smart" data-scene="down" style="--hot:#ff9bf0">
   <div class="wrap">
     <div class="center"><h2>${lines(t.down.h)}</h2>
-      <a class="round" href="{download}" data-get data-again="${esc(t.down.again)}"><span class="aura" aria-hidden="true"><i></i><i></i><i></i></span><span class="face"></span><svg class="ring" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="104"/></svg><span class="word">${esc(t.down.btn)}</span></a>
-      <p class="phone">${esc(t.down.phone)} <button type="button" class="link" data-share>${esc(t.down.share)}</button></p>
+      <form class="ask" action="/get" method="post" data-says="${esc(JSON.stringify(t.ask.says))}">
+        <div class="fields"><p class="phone">${esc(t.ask.phone)}</p>
+          <label for="email">${esc(t.ask.label)}</label>
+          <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" dir="ltr" placeholder="name@example.com" aria-describedby="ask-bad ask-note">
+          <p class="wrong" id="ask-bad" role="alert"></p>
+          <label class="news"><input type="checkbox" name="news" value="1"><span>${esc(t.ask.news)}</span></label>
+          <p class="kept" id="ask-note">${esc(t.ask.note)} <a class="link" href="/${t.lang}/privacy">${esc(t.foot.privacy)}</a></p></div>
+        <input type="hidden" name="lang" value="${t.lang}">
+      <button class="round" data-again="${esc(t.down.again)}" data-phone="${esc(t.ask.link)}"><span class="aura" aria-hidden="true"><i></i><i></i><i></i></span><span class="face"></span><svg class="ring" viewBox="0 0 240 240" aria-hidden="true"><circle cx="120" cy="120" r="104"/></svg><span class="word">${esc(t.down.btn)}</span></button>
+      <div class="given" role="status"><p class="got" hidden>${esc(t.ask.got[0])} <a class="link" data-link>${esc(t.ask.got[1])}</a></p>
+        <div class="send" hidden><p>${esc(t.ask.send)}</p><button type="button" class="btn quiet" data-share>${esc(t.down.share)}</button> <button type="button" class="btn quiet" data-copy="" data-done="${esc(t.down.copied)}">${esc(t.ask.copy)}</button></div></div></form>
       <dl>${t.down.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <p class="sha"><span>${t.down.sha}</span><code dir="ltr">{sha}</code><button type="button" class="link" data-copy="{sha}" data-done="${esc(t.down.copied)}">${esc(t.down.copy)}</button></p></div>
     <ol class="steps">${t.down.steps.map(([a, b], i) => `<li><b>${esc(a)}</b><p>${esc(b)}</p>${i === 1 ? `<div class="blue" dir="ltr" aria-hidden="true"><strong>${esc(t.down.blue[0])}</strong><span>${esc(t.down.blue[1])}</span><u>${esc(t.down.blue[2])}</u><em>${esc(t.down.blue[3])}</em></div>` : ''}</li>`).join('')}</ol>

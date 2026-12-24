@@ -1,9 +1,10 @@
 // What the website and the program know about people, in plain words. Kept next to the code that does it:
-// site/stats.go takes in exactly the list below, internal/engine/hello.go sends it.
+// site/get.go keeps the email addresses, site/stats.go takes in exactly the list below, internal/engine/hello.go sends it.
 const en = {
-  title: 'Privacy – NabuClean', back: 'Back to NabuClean', h: 'What we know about you: very little.', date: 'Last changed on 23 December 2026',
+  title: 'Privacy – NabuClean', back: 'Back to NabuClean', h: 'What we know about you: very little.', date: 'Last changed on 24 December 2026',
   parts: [
-    ['This website', ['There are no cookies, no advertising and no tracking services. We count how often the program is downloaded each day and in which of the two languages. Your address is used only for the answer and to stop floods of requests, stays in memory for at most an hour and is not written down.']],
+    ['This website', ['There are no cookies, no advertising and no tracking services. We count how often the program is downloaded each day and in which of the two languages. The internet address of your device is used only for the answer and to stop floods of requests, stays in memory for at most an hour and is not written down.']],
+    ['Your email address', ['To download the program you give us your email address. We keep it on our own server together with the day, the language of the page and whether you want news. It is not connected with what the program tells about a PC, and nobody else gets it. We send news only if you tick the box for it.', 'You can delete the address here at any time. We then forget everything that belonged to it.'], null, null, { label: 'Your email address', go: 'Delete it', gone: 'Done. If the address was on our list, it is deleted.' }],
     ['The program: your files', ['Names, contents and lists of your files stay on your PC. There is one exception, and only you can start it: sorting with AI, see below. The program has no account, and nobody can look into your PC through it.']],
     ['The program: sorting with AI, only if you choose it', ['When you sort a folder “With AI”, the program sends this about the loose files in that one folder:'],
       ['the names of the files', 'their size in megabytes and the month they were last changed', 'the names of the folders that are already there', 'the language of the program'],
@@ -17,9 +18,10 @@ const en = {
   ],
 };
 const fa = {
-  title: 'حریم خصوصی – نابوکلین', back: 'برگشت به نابوکلین', h: 'چیزی که از شما می‌دانیم: تقریباً هیچ.', date: 'آخرین تغییر: ۲ دی ۱۴۰۵',
+  title: 'حریم خصوصی – نابوکلین', back: 'برگشت به نابوکلین', h: 'چیزی که از شما می‌دانیم: خیلی کم.', date: 'آخرین تغییر: ۳ دی ۱۴۰۵',
   parts: [
-    ['این سایت', ['کوکی، تبلیغ و سرویس ردیابی ندارد. فقط می‌شماریم برنامه هر روز چند بار و به کدام یک از دو زبان دانلود شده است. نشانی اینترنتی شما فقط برای پاسخ دادن و جلوگیری از هجوم درخواست‌ها به کار می‌رود، حداکثر یک ساعت در حافظه می‌ماند و جایی نوشته نمی‌شود.']],
+    ['این سایت', ['کوکی، تبلیغ و سرویس ردیابی ندارد. فقط می‌شماریم برنامه هر روز چند بار و به کدام یک از دو زبان دانلود شده است. نشانی اینترنتی (IP) دستگاه شما فقط برای پاسخ دادن و جلوگیری از هجوم درخواست‌ها به کار می‌رود، حداکثر یک ساعت در حافظه می‌ماند و جایی نوشته نمی‌شود.']],
+    ['ایمیل شما', ['برای دانلود برنامه ایمیلتان را از شما می‌گیریم. آن را همراه با روز، زبان صفحه و اینکه خبر می‌خواهید یا نه روی سرور خودمان نگه می‌داریم. ایمیل به مشخصاتی که برنامه از سیستم می‌فرستد وصل نیست و به کس دیگری داده نمی‌شود. فقط اگر تیک خبرها را بزنید برایتان خبر می‌فرستیم.', 'هر وقت بخواهید می‌توانید ایمیلتان را همین‌جا پاک کنید. بعد از آن هر چیزی که به آن مربوط بود هم پاک می‌شود.'], null, null, { label: 'ایمیل شما', go: 'پاک کردن', gone: 'انجام شد. اگر این ایمیل در فهرست ما بود، پاک شد.' }],
     ['برنامه: فایل‌های شما', ['نام، محتوا و فهرست فایل‌هایتان روی سیستم خودتان می‌ماند. فقط یک استثنا دارد که خودتان شروعش می‌کنید: مرتب کردن با هوش مصنوعی، پایین‌تر. برنامه حساب کاربری ندارد و هیچ‌کس نمی‌تواند از راه آن سیستم شما را ببیند.']],
     ['برنامه: مرتب کردن با هوش مصنوعی، فقط اگر انتخابش کنید', ['وقتی پوشه‌ای را «با هوش مصنوعی» مرتب می‌کنید، برنامه دربارهٔ فایل‌های پخش‌شدهٔ همان یک پوشه این‌ها را می‌فرستد:'],
       ['نام فایل‌ها', 'اندازه‌شان به مگابایت و ماهی که آخرین بار عوض شده‌اند', 'نام پوشه‌هایی که از قبل آنجا هست', 'زبان برنامه'],
@@ -50,7 +52,7 @@ const page = (t, l, { css, media }) => `<!doctype html>
 <main>
   <a class="back" href="/${l}">${l === 'fa' ? '→' : '←'} ${t.back}</a>
   <h1>${t.h}</h1>
-  ${t.parts.map(([h, a, li, b]) => `<section><h2>${esc(h)}</h2>${a.map((x) => `<p>${esc(x)}</p>`).join('')}${li ? `<ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${b ? b.map((x) => `<p>${esc(x)}</p>`).join('') : ''}</section>`).join('\n  ')}
+  ${t.parts.map(([h, a, li, b, f]) => `<section><h2>${esc(h)}</h2>${a.map((x) => `<p>${esc(x)}</p>`).join('')}${li ? `<ul>${li.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${b ? b.map((x) => `<p>${esc(x)}</p>`).join('') : ''}${f ? `<form class="erase" action="/drop" method="post"><input type="hidden" name="lang" value="${l}"><input type="email" name="email" required maxlength="254" autocomplete="email" dir="ltr" placeholder="name@example.com" aria-label="${esc(f.label)}"><button class="btn quiet">${esc(f.go)}</button></form><p id="gone" role="status">${esc(f.gone)}</p>` : ''}</section>`).join('\n  ')}
   <p class="date">${t.date}</p>
 </main>
 </body>

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -80,6 +81,10 @@ type site struct {
 	sorter *sorter
 	policy string
 	mux    *http.ServeMux
+
+	readers   *readers
+	seal      []byte // signs the links to the file
+	takesMail func(ctx context.Context, domain string) bool
 }
 
 const (
@@ -117,6 +122,9 @@ func newSite(cfg config, dist fs.FS) (*site, error) {
 	if s.stats, err = openStats(filepath.Join(cfg.Data, "stats.json")); err != nil {
 		return nil, err
 	}
+	if err = s.openGet(); err != nil {
+		return nil, err
+	}
 	s.policy = policyFor(s.raw)
 	s.fill()
 
@@ -137,7 +145,9 @@ func newSite(cfg config, dist fs.FS) (*site, error) {
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	m.HandleFunc("GET /robots.txt", s.robots)
 	m.HandleFunc("GET /sitemap.xml", s.sitemap)
-	m.HandleFunc("GET /download", s.download)
+	m.HandleFunc("POST /get", s.get)
+	m.HandleFunc("POST /drop", s.drop)
+	m.HandleFunc("GET /download", toForm) // the address from before the links
 	m.HandleFunc("GET /download/{version}/{name}", s.downloadVersion)
 	m.HandleFunc("GET /api/latest", s.latest)
 	m.HandleFunc("POST /api/release", s.publish)
@@ -220,7 +230,7 @@ func (s *site) fill() {
 		if strings.HasPrefix(name, "privacy-") {
 			sub = "/privacy"
 		}
-		html = strings.NewReplacer("{version}", version, "{size}", size, "{sha}", sum, "{download}", "/download", "{origin}", origin,
+		html = strings.NewReplacer("{version}", version, "{size}", size, "{sha}", sum, "{origin}", origin,
 			"{canonical}", canonical+orSlash(sub), "{site_en}", s.cfg.OriginEn+orSlash(sub), "{site_fa}", s.cfg.OriginFa+orSlash(sub)).Replace(html)
 		out[name] = newFile(name+".html", []byte(html))
 	}

@@ -37,6 +37,7 @@ func (s *site) adminRoutes(m *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	m.HandleFunc("GET /admin/data", s.adminData)
+	m.HandleFunc("GET /admin/emails.csv", s.adminEmails)
 }
 
 func (s *site) ticket(until int64) string {
@@ -100,9 +101,22 @@ func (s *site) adminData(w http.ResponseWriter, r *http.Request) {
 		Active    map[string]int            `json:"active"`
 		Downloads map[string]map[string]int `json:"downloads"`
 		Rows      []row                     `json:"rows"`
+		Emails    []reader                  `json:"emails"` // the newest
+		Readers   int                       `json:"readers"`
+		News      int                       `json:"news"`
 	}{New: map[string]int{}, Active: map[string]int{}, Downloads: map[string]map[string]int{}, Rows: []row{}}
 	if p := s.rel.current(); p != nil {
 		out.Version = p.Version
+	}
+	out.Emails = s.readers.list()
+	out.Readers = len(out.Emails)
+	for _, e := range out.Emails {
+		if e.News {
+			out.News++
+		}
+	}
+	if len(out.Emails) > mostRows {
+		out.Emails = out.Emails[:mostRows]
 	}
 	t := s.stats
 	t.mu.Lock()

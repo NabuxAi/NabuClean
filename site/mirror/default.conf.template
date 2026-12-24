@@ -6,6 +6,11 @@
 
 proxy_cache_path /var/cache/nginx/site levels=1:2 keys_zone=site:4m max_size=2g inactive=90d use_temp_path=off;
 
+# the program itself is handed out to installed programs, which update themselves, and to links from the website. Whether
+# a link is genuine the website decides when the file is fetched; here only its form is looked at, so that the file
+# does not have to come from abroad for every single visitor.
+map "$http_user_agent|$arg_p" $may_fetch { default ""; "~^NabuClean/" "1"; "~\|[0-9]{10}\.[0-9a-f]{32}$" "1"; }
+
 server {
     listen 80 default_server;
     server_name _;
@@ -51,16 +56,18 @@ server {
         proxy_pass $upstream;
     }
 
-    # counted by the website, therefore asked every time; an older answer only when nobody answers
-    location = /download {
+    # links are given out by the form on the page
+    absolute_redirect off;
+    location = /download { return 302 "/#download"; }
+    location /download/ {
+        if ($may_fetch = "") { return 302 "/#download"; }
         proxy_cache site;
-        proxy_ignore_headers Cache-Control;
-        proxy_cache_valid 302 1s;
-        proxy_cache_background_update off;
-        proxy_cache_use_stale error timeout http_500 http_502 http_503 http_504;
+        proxy_cache_key $scheme$proxy_host$uri; # one copy, whatever the link
         proxy_pass $upstream;
     }
 
+    location = /get { proxy_pass $upstream; }
+    location = /drop { proxy_pass $upstream; }
     location /api/hello { proxy_pass $upstream; }
     location /api/forget { proxy_pass $upstream; }
     location /api/sort { proxy_read_timeout 70s; proxy_pass $upstream; }
