@@ -89,9 +89,15 @@ func (s *site) explain(w http.ResponseWriter, r *http.Request) {
 			a.Safe = "care" // whatever else it says: look twice
 		}
 		a.What, a.Why, a.Instead = plain(a.What, 600), plain(a.Why, 600), plain(a.Instead, 400)
+		if a.Safe == "yes" || forExperts.MatchString(a.Instead) {
+			a.Instead = "" // what can simply go needs no other way, and the model names commands although it is told not to
+		}
 		return a, nil
 	})
 }
+
+// forExperts finds advice to type commands.
+var forExperts = regexp.MustCompile(`(?i)terminal|command|powershell|\bcmd\b|sudo|ترمینال|دستور|خط فرمان`)
 
 // ---- a question about the computer ----
 
