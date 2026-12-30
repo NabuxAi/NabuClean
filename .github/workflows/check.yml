@@ -43,3 +43,19 @@ jobs:
           if ($r.steps | Where-Object { $_.error -or $_.stopped }) { exit 1 }
       - uses: actions/upload-artifact@v7
         with: { name: NabuClean, path: out/, retention-days: 14 }
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - run: mkdir -p out/t && go vet -tags mac ./internal/engine && TMPDIR=$PWD/out/t go test -tags mac -count=1 ./internal/engine
+      - run: ./build-mac.sh
+      - name: every scan once, nothing is changed
+        run: |
+          out/NabuClean.app/Contents/MacOS/NabuClean -selftest out/report.json -only cleanup,protection,performance,apps,cloud
+          jq -r '.steps[] | [.module, .seconds, .error, .stopped] | @tsv' out/report.json
+          jq -e '[.steps[] | select(.error or .stopped)] | length == 0' out/report.json

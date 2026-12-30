@@ -57,6 +57,9 @@ func tempEntries(ctx context.Context, s spot) []tempEntry {
 	var wg sync.WaitGroup
 	gate := make(chan struct{}, 6)
 	for _, x := range list {
+		if s.not != nil && s.not.MatchString(x.name) {
+			continue
+		}
 		if (s.only != "" && x.name != s.only) || (s.kind != "" && (x.dir || !strings.HasSuffix(strings.ToLower(x.name), "."+s.kind))) {
 			continue
 		}
@@ -74,7 +77,9 @@ func tempEntries(ctx context.Context, s spot) []tempEntry {
 			} else if runnable.MatchString(x.name) {
 				t.runs = append(t.runs, x.path)
 			}
+			t.busy = t.busy || x.live
 			if t.free(s.age) {
+				t.busy = usedInside(x.path)
 				for _, p := range t.runs {
 					if running(p) {
 						t.busy = true
@@ -119,6 +124,7 @@ func (t *tempEntry) look(ctx context.Context, dir string, depth int) {
 			t.look(ctx, x.path, depth+1)
 			continue
 		}
+		t.busy = t.busy || x.live
 		t.bytes += x.size
 		t.count++
 	}
@@ -262,7 +268,7 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 	rules = append(rules, extra...)
 	for _, b := range bins(ctx, 10*time.Second) {
 		if b.bytes > 0 || b.count > 0 {
-			q := &rule{group: "bins", bytes: b.bytes, Item: Item{ID: "bin:" + b.letter, Drive: b.letter + ":", Bytes: b.bytes, Count: b.count, Note: "bin"}}
+			q := &rule{group: "bins", bytes: b.bytes, Item: Item{ID: "bin:" + b.letter, Drive: b.name(), Bytes: b.bytes, Count: b.count, Note: "bin"}}
 			q.run = func(context.Context) error { return emptyBin(b.letter) }
 			rules = append(rules, q)
 		}

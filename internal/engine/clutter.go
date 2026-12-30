@@ -119,7 +119,7 @@ func (e *Engine) scanClutter(ctx context.Context, r *reporter, a jobArgs) (any, 
 				continue
 			}
 			if x.dir {
-				if !noDups[strings.ToLower(x.name)] && !e.excluded(x.path) {
+				if !noDups[strings.ToLower(x.name)] && !(closedPackages && packages.MatchString(x.name)) && !e.excluded(x.path) {
 					more = append(more, x.path)
 				}
 				continue
@@ -512,7 +512,7 @@ func protected(p string) bool {
 		return true
 	}
 	win := env("SystemRoot")
-	if win != "" && within(p, win) {
+	if (win != "" && within(p, win)) || systemPlace(p) {
 		return true
 	}
 	if runtime.GOOS == "windows" {

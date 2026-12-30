@@ -14,7 +14,7 @@ import { Line } from './icons.jsx';
 import { S, act, fail, halt, loadActivity, over, refreshInfo, resume, scan, set, smartRun, smartScan, smartStop, useStore, bump } from './flows.js';
 import { call, inApp, isDemo, win } from './api.js';
 import { lang, num, setLang, size, useT } from './i18n.js';
-import { ORDER } from './modules.js';
+import { MAC, ORDER } from './modules.js';
 import { mute, play } from './sound.js';
 
 const MARGIN = { x: 26, top: 22, bottom: 62 };
@@ -49,7 +49,7 @@ function App() {
   const [q, setQ] = useState(null);
   const [gear, setGear] = useState(false);
   const [asking, setAsking] = useState(false);
-  useEffect(() => { if (S.settings.stats === undefined && (inApp() || params.has('consent'))) { const w = setTimeout(() => setAsking(true), 1400); return () => clearTimeout(w); } return undefined; }, []);
+  useEffect(() => { if (!MAC && S.settings.stats === undefined && (inApp() || params.has('consent'))) { const w = setTimeout(() => setAsking(true), 1400); return () => clearTimeout(w); } return undefined; }, []);
   const opaque = !!(S.info && S.info.transparent === false) || !!S.settings.opaque;
   const view = useView(opaque);
   const st = ORDER.includes(route) ? S[route] : null;
@@ -136,10 +136,10 @@ function App() {
           <Background name={hue} busy={busy} />
           <div class="drag" onDblClick={win.max} onPointerDown={(e) => { if (e.button === 0 && e.detail < 2) win.drag(); }} />
           <Sidebar route={route} go={go} slim={slim} badges={badges} />
-          <Lights />
+          {!MAC && <Lights />}
           <div class={`title ${slim ? 'in' : ''}`} key={title}>{title}</div>
           <div class="tops">
-            {info && !sorting && !mgr && ['cleanup', 'performance', 'windows'].includes(need) && S.info && !S.info.elevated && <button class="elevate nodrag" title={t.adminWhy} onClick={() => call('Elevate').catch(fail)}><Line name="shield" size={14} />{t.adminGo}</button>}
+            {info && !sorting && !mgr && (MAC ? ['cleanup'] : ['cleanup', 'performance', 'windows']).includes(need) && S.info && !S.info.elevated && <button class="elevate nodrag" title={t.adminWhy} onClick={() => call('Elevate').catch(fail)}><Line name="shield" size={14} />{t.adminGo}</button>}
             <NewsPill />
           </div>
           <button class="gear nodrag" aria-label={t.settings} onClick={() => setGear(!gear)}><Line name="gear" size={17} w={1.7} /></button>
@@ -174,7 +174,7 @@ function App() {
         </div>
         <span class="edge" />
         <BigButton label={big.label} hue={route} pct={big.pct} hidden={big.hidden} disabled={big.off} onClick={big.on} />
-        {!view.bare && <Grips />}
+        {!view.bare && !MAC && <Grips />}
       </div>
     </div>
   );
@@ -183,7 +183,7 @@ import { itemGlyph, itemName } from './names.js';
 const names = (i, t) => itemName(i, t);
 const glyphs = (i) => itemGlyph(i, i.id.startsWith('bin:') ? 'bins' : i.id.startsWith('app:') ? 'apps' : 'dev');
 const sortWords = (st, w) => { const how = (st.run && st.run.how) || {}; return { ...w, look: S.sort.mode === 'merge' ? w.lookMerge : w.look, act: how.kind === 'back' ? w.actBack : how.module === 'merge' ? w.actMerge : w.act }; };
-const firstDrive = () => { const d = (S.info && S.info.drives) || []; return d.length ? d[0].id : 'C:\\'; };
+const firstDrive = () => { const d = (S.info && S.info.drives) || []; return d.length ? d[0].id : MAC ? '/' : 'C:\\'; };
 
 function Settings({ t, close }) {
   const s = S.settings;
@@ -204,13 +204,15 @@ function Settings({ t, close }) {
         <h3>{t.settings}</h3>
         <div class="set-row"><span>{t.language}</span><div class="seg">{[['en', 'English'], ['fa', 'فارسی']].map(([k, l]) => <button key={k} class={lang() === k ? 'on' : ''} onClick={() => { setLang(k); save({ lang: k }); }}>{l}</button>)}</div></div>
         <div class="set-row"><span>{t.sounds}</span><Toggle on={!s.mute} label={t.sounds} onClick={() => { const on = !!s.mute; mute(!on); if (on) play('on'); save({ mute: !on }); }} /></div>
+        {!MAC && <>
         <div class="set-row"><span>{t.opaque}</span><Toggle on={!!s.opaque} label={t.opaque} onClick={() => save({ opaque: !s.opaque })} /></div>
         <div class="set-row"><span>{t.online.auto}</span><Toggle on={!s.noUpdate} label={t.online.auto} onClick={() => save({ noUpdate: !s.noUpdate })} /></div>
         <div class="set-row"><span>{t.online.tell} <button class="link nodrag" onClick={() => setFacts(!facts)}>{t.online.what}</button></span><Toggle on={!!s.stats} label={t.online.tell} onClick={() => answer(!s.stats)} /></div>
         {facts && <FactList />}
+        </>}
         <Folders k="roots" label={t.roots} add={t.addRoot} />
         <Folders k="exclude" label={t.exclude} add={t.addFolder} />
-        <NewsRow />
+        {!MAC && <NewsRow />}
         <p class="set-about">{t.aboutText} <button class="link nodrag" onClick={() => fetch('licenses.txt').then((r) => r.text()).then(setLegal).catch(fail)}>{t.licences}</button></p>
         </div>
         {legal && <div class="legal nodrag" dir="ltr"><button class="mini nodrag" aria-label={t.done} onClick={() => setLegal(null)}><Line name="close" size={13} /></button><pre>{legal}</pre></div>}
@@ -220,6 +222,7 @@ function Settings({ t, close }) {
 }
 
 async function boot() {
+  if (MAC) document.documentElement.classList.add('mac');
   try { S.settings = (await call('Settings')) || {}; } catch (e) { S.settings = {}; }
   try { S.info = await call('Info'); } catch (e) { S.error = String(e.message || e); }
   try { S.news = await call('News'); } catch { /* only the sign of a new version */ }

@@ -1,5 +1,6 @@
 // Colours of the modules: the bright one fills a busy tile, the button pair paints the round button.
-export const ORDER = ['smart', 'cleanup', 'protection', 'performance', 'apps', 'windows', 'clutter', 'sort', 'lens', 'cloud'];
+export const MAC = process.env.PLATFORM === 'mac';   // decided when the interface is built
+export const ORDER = ['smart', 'cleanup', 'protection', 'performance', 'apps', 'windows', 'clutter', 'sort', 'lens', 'cloud'].filter((id) => !(MAC && id === 'windows'));
 export const BOTTOM = ['tools', 'activity'];
 export const SMART = ['cleanup', 'protection', 'performance', 'apps', 'clutter'];
 export const MODULE = { merge: 'sort' };   // jobs that belong to the page of another

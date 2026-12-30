@@ -1,8 +1,8 @@
 # NabuClean
 
-A free cleaner for Windows 10 and 11: one window, one round button, one file without an installer. Persian and English.
+A free cleaner for Windows 10 and 11, and for a Mac with macOS 13 or newer: one window, one round button, no installer. Persian and English.
 
-**نابوکلین** یک پاک‌کنندهٔ رایگان برای ویندوز ۱۰ و ۱۱ است: یک پنجره، یک دکمهٔ گرد، یک فایل بدون نصب. فارسی و انگلیسی.
+**نابوکلین** یک پاک‌کنندهٔ رایگان برای ویندوز ۱۰ و ۱۱ و مک (macOS 13 به بعد) است: یک پنجره، یک دکمهٔ گرد، بدون نصب. فارسی و انگلیسی.
 
 | Page | What it does |
 | --- | --- |
@@ -17,6 +17,20 @@ A free cleaner for Windows 10 and 11: one window, one round button, one file wit
 | Disk Map | Shows as bubbles where the space went |
 | Cloud Files | Frees local copies of files that are safely in OneDrive |
 | History | Everything it did, with the button that takes sorting and merging back |
+
+## On a Mac
+
+The same pages, with what a Mac has in their place:
+
+- **Cleanup**: logs, crash reports, caches of browsers, apps and developer tools (Homebrew, npm, Xcode, …), the Trash.
+- **Protection**: Gatekeeper, SIP, XProtect, FileVault, firewall, updates. There is no virus scan; macOS does that itself.
+- **Performance**: startup services (LaunchAgents), heavy apps, DNS cache, previews, Finder. Login items stay in System Settings.
+- **Applications**: uninstalling moves the app, its caches and settings to the Trash; updates come from Homebrew.
+- **Cloud Files**: iCloud Drive.
+- The page "Windows", the news about new versions and the statistics are not there. A new version is built or copied by hand.
+- Without "Full Disk Access" the Trash and the caches of App Store apps stay unseen. The button on the Cleanup page opens
+  the right page of System Settings; macOS lets nobody but you turn that on. Each new build has to be allowed again,
+  because it is signed for one computer only.
 
 ## What it never does
 
@@ -40,14 +54,17 @@ Needs Go 1.26 or newer and Node 22 or newer, on any system:
 
     ./build.sh            # makes out/NabuClean.exe
     go test ./...         # tests of the engine
+    ./build-mac.sh        # on a Mac with Apple's command line tools: makes out/NabuClean.app
+    mkdir -p out/t && TMPDIR=$PWD/out/t go test -tags mac ./internal/engine   # the engine with the real parts of a Mac
 
 `NabuClean.exe -selftest report.json` runs every scan once without a window and writes what it found. It changes nothing
 but a few files of its own. With `-only lens,windows` it looks at these parts alone.
 
 ## Where things are
 
-    main.go, window.go    the window
+    app.go                the door between window and engine; main.go and window.go open it on Windows, main_mac.go on a Mac
     internal/engine       everything that reads or changes the computer
+    *_windows.go, *_mac.go   what differs; the build tag "mac" chooses the real Mac, without it a pretend computer for tests
     ui/src                the interface (Preact); ui/art holds the 3D films, ui/sound the sounds
     art                   where both come from: Blender scenes and a small synthesizer
     cmd/devserver         the interface in a browser with a pretend computer

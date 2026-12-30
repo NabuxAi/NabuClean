@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -407,6 +406,9 @@ func (e *Engine) movable(p string) error {
 		return placeError("missing")
 	}
 	for _, q := range []string{p, real} {
+		if systemPlace(q) {
+			return placeError("system")
+		}
 		for _, k := range []string{"SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData", "APPDATA", "LOCALAPPDATA"} {
 			if v := env(k); v != "" && (within(q, v) || within(v, q)) { // inside it, or so far up that it lies in there
 				return placeError("system")
@@ -481,21 +483,8 @@ func volumeOf(p string) string {
 	if r := realPath(p); r != "" {
 		p = r
 	}
-	if runtime.GOOS == "windows" {
-		return strings.ToLower(filepath.VolumeName(p))
-	}
-	return testVolume(p)
+	return volumeName(p)
 }
 
 // testVolume is changed by the tests only, to play two drives.
 var testVolume = func(string) string { return "" }
-
-func freeOn(p string) int64 {
-	v := strings.ToLower(filepath.VolumeName(p))
-	for _, d := range drives() {
-		if strings.EqualFold(d.Letter, v) || runtime.GOOS != "windows" {
-			return d.Free
-		}
-	}
-	return -1
-}
