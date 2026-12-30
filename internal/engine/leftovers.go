@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/binary"
 	"hash/fnv"
 	"os"
 	"path/filepath"
@@ -11,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 )
 
 // This file finds what piles up on the PC of somebody who tries and builds many programs: installers that were run long
@@ -232,8 +235,8 @@ func readVersion(name string) []int {
 }
 
 // oldVersions gives the versions of one program that a newer one beside them has taken the place of. The newest stays,
-// and so does every one that runs now.
-func oldVersions(dir string, alive []string) []version {
+// and so does every one that runs now or that Windows starts by itself. starts is everything Windows says about that.
+func oldVersions(dir string, alive []string, starts func() string) []version {
 	if managers.MatchString(filepath.Base(dir)) {
 		return nil
 	}
@@ -254,8 +257,39 @@ func oldVersions(dir string, alive []string) []version {
 		return cmp.Or(slices.Compare(b.n, a.n), b.mtime.Compare(a.mtime), cmp.Compare(a.name, b.name))
 	})
 	return slices.DeleteFunc(l[1:], func(v version) bool {
-		return awake(v.path, alive)
+		return awake(v.path, alive) || strings.Contains(starts(), strings.ToLower(v.path+string(filepath.Separator)))
 	})
+}
+
+// textIn gives the readable text of a shortcut in small letters. Its paths stand in there in one of two ways.
+func textIn(b []byte) string {
+	var s strings.Builder
+	s.Write(bytes.ToLower(b))
+	for _, from := range []int{0, 1} {
+		u := make([]uint16, 0, len(b)/2)
+		for i := from; i+1 < len(b); i += 2 {
+			u = append(u, binary.LittleEndian.Uint16(b[i:]))
+		}
+		s.WriteByte('\n')
+		s.WriteString(strings.ToLower(string(utf16.Decode(u))))
+	}
+	return s.String()
+}
+
+// startFolder gives the text of everything in a folder whose content starts with Windows.
+func startFolder(dir string) string {
+	var s strings.Builder
+	l, _ := readDir(dir)
+	for _, x := range l {
+		if x.dir || x.size > 1<<20 {
+			continue
+		}
+		if b, err := os.ReadFile(x.path); err == nil {
+			s.WriteString(textIn(b))
+			s.WriteByte('\n')
+		}
+	}
+	return s.String()
 }
 
 // ---- projects nobody works on ------------------------------------------------------------------------------

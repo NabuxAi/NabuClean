@@ -99,6 +99,8 @@ func running(string) bool { return false }
 
 var programsAlive = func() ([]string, bool) { return nil, true } // the tests say what "runs"
 
+func runKeys() string { return "" }
+
 func namesOf(p string) int {
 	in, err := os.Stat(p)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -234,6 +235,10 @@ func (e *Engine) rules() []*rule {
 	if !sure {
 		return out
 	}
+	starts := sync.OnceValue(func() string {
+		const own = `Microsoft/Windows/Start Menu/Programs/Startup`
+		return startFolder(j(roam, filepath.FromSlash(own))) + startFolder(j(data, filepath.FromSlash(own))) + strings.ToLower(runKeys())
+	})
 	for _, base := range []string{local, j(local, "Programs")} {
 		list, err := readDir(base)
 		if err != nil {
@@ -243,7 +248,7 @@ func (e *Engine) rules() []*rule {
 			if !p.dir || p.link {
 				continue
 			}
-			for _, v := range oldVersions(p.path, alive) {
+			for _, v := range oldVersions(p.path, alive, starts) {
 				if r := add("apps", "old:"+v.path, false, false, "older", spot{dir: v.path, self: true, links: true, asleep: v.path}); r != nil {
 					r.Name = pretty(p.name) + " " + v.name
 				}

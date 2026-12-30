@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 func TestVersions(t *testing.T) {
@@ -82,6 +83,15 @@ func TestLeftovers(t *testing.T) {
 	v8 := p.put(local+"Pilot/0.7.0-beta.8/pilot.exe", mb)
 	v17 := p.put(local+"Pilot/0.7.0-beta.17/pilot.exe", mb)
 	v19 := p.put(local+"Pilot/0.7.0-beta.19/pilot.exe", mb)
+	v14 := p.put(local+"Pilot/0.7.0-beta.14/pilot.exe", mb) // Windows starts this one
+	link := []byte("L\x00\x00")
+	for _, c := range utf16.Encode([]rune(v14)) {
+		link = append(link, byte(c), byte(c>>8))
+	}
+	p.put("Users/Me/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/Pilot.lnk", 1)
+	if err := os.WriteFile(p.path("Users/Me/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/Pilot.lnk"), link, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	node := p.put(local+"nvm/v18.1.0/node.exe", mb)
 	p.put(local+"nvm/v20.1.0/node.exe", mb)
 
@@ -116,7 +126,7 @@ func TestLeftovers(t *testing.T) {
 	if got["uv"].Note != "partly" {
 		t.Errorf("note of uv: %q", got["uv"].Note)
 	}
-	for _, id := range []string{pilot("0.7.0-beta.17"), pilot("0.7.0-beta.19"), "idle:" + p.path("Users/Me/Projects/new"), "idle:" + p.path("Users/Me/Projects/bare"), "idle:" + p.path("Users/Me/Projects/mono/apps/web"), "old:" + p.path(local+"nvm/v18.1.0")} {
+	for _, id := range []string{pilot("0.7.0-beta.14"), pilot("0.7.0-beta.17"), pilot("0.7.0-beta.19"), "idle:" + p.path("Users/Me/Projects/new"), "idle:" + p.path("Users/Me/Projects/bare"), "idle:" + p.path("Users/Me/Projects/mono/apps/web"), "old:" + p.path(local+"nvm/v18.1.0")} {
 		if i, ok := got[id]; ok {
 			t.Errorf("must not be offered: %+v", i)
 		}
@@ -132,7 +142,7 @@ func TestLeftovers(t *testing.T) {
 			t.Errorf("still there: %s", f)
 		}
 	}
-	for _, f := range []string{used, base, other, v17, v19, node, src, works, bare, part} {
+	for _, f := range []string{used, base, other, v14, v17, v19, node, src, works, bare, part} {
 		if !exists(f) {
 			t.Errorf("must stay: %s", f)
 		}

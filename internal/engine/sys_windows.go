@@ -158,6 +158,27 @@ var aliveNow struct {
 	at   time.Time
 }
 
+// runKeys gives the commands that the registry starts with Windows.
+func runKeys() string {
+	var s strings.Builder
+	for _, root := range []registry.Key{registry.CURRENT_USER, registry.LOCAL_MACHINE} {
+		for _, p := range []string{`Software\Microsoft\Windows\CurrentVersion\Run`, `Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run`} {
+			k, err := registry.OpenKey(root, p, registry.QUERY_VALUE|registry.WOW64_64KEY)
+			if err != nil {
+				continue
+			}
+			names, _ := k.ReadValueNames(-1)
+			for _, n := range names {
+				if v, _, err := k.GetStringValue(n); err == nil {
+					s.WriteString(expand(v) + "\n")
+				}
+			}
+			k.Close()
+		}
+	}
+	return s.String()
+}
+
 func known(id *windows.KNOWNFOLDERID) string {
 	p, err := windows.KnownFolderPath(id, windows.KF_FLAG_DONT_VERIFY)
 	if err != nil {
