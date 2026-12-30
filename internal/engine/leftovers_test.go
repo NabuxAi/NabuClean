@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -54,7 +55,7 @@ func TestLeftovers(t *testing.T) {
 	p := newPC(t)
 	alive := func(l ...string) {
 		old := programsAlive
-		programsAlive = func() []string { return l }
+		programsAlive = func() ([]string, bool) { return l, true }
 		t.Cleanup(func() { programsAlive = old })
 	}
 	const local = "Users/Me/AppData/Local/"
@@ -150,11 +151,49 @@ func TestAwakeAfterScan(t *testing.T) {
 	}
 	f := p.path("Users/Me/AppData/Local/Pilot/1.0.0/pilot.exe")
 	old := programsAlive
-	programsAlive = func() []string { return []string{f} }
+	programsAlive = func() ([]string, bool) { return []string{f}, true }
 	defer func() { programsAlive = old }()
 	p.job("run", "cleanup", map[string]any{"items": []string{id}})
 	if !exists(f) {
 		t.Error("a running program was removed")
+	}
+}
+
+// When Windows does not say what runs, nothing that may be in use is offered or touched.
+func TestNobodyKnowsWhatRuns(t *testing.T) {
+	p := newPC(t)
+	f := p.put("Users/Me/AppData/Local/npm-cache/_npx/0123abcd/node_modules/a.js", 1<<20)
+	p.put("Users/Me/AppData/Local/Pilot/1.0.0/pilot.exe", 1<<20)
+	p.put("Users/Me/AppData/Local/Pilot/1.1.0/pilot.exe", 1<<20)
+	old := programsAlive
+	defer func() { programsAlive = old }()
+	res, _ := p.job("scan", "cleanup", nil)
+	programsAlive = func() ([]string, bool) { return nil, false }
+	p.job("run", "cleanup", map[string]any{"items": []string{"npx"}})
+	if !exists(f) {
+		t.Error("removed without knowing what runs")
+	}
+	if i := items(res.(Cleanup))["npx"]; i.Bytes == 0 || i.Locked {
+		t.Errorf("npx while everything is known: %+v", i)
+	}
+	res, _ = p.job("scan", "cleanup", nil)
+	got := items(res.(Cleanup))
+	if i, ok := got["npx"]; ok && !i.Locked {
+		t.Errorf("npx is offered: %+v", i)
+	}
+	if i, ok := got["old:"+p.path("Users/Me/AppData/Local/Pilot/1.0.0")]; ok {
+		t.Errorf("an old version is offered: %+v", i)
+	}
+}
+
+func TestPathsIn(t *testing.T) {
+	got := pathsIn(`"C:\Program Files\nodejs\node.exe"  "C:\Users\Me\npm-cache\_npx\98\node_modules\.bin\\..\pw\cli.js" --port 3 --dir=D:/work/x -c "import a"`)
+	want := []string{`C:\Program Files\nodejs\node.exe`, `C:\Users\Me\npm-cache\_npx\98\node_modules\.bin\\..\pw\cli.js`, `D:/work/x`}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+	if l := pathsIn("svchost.exe -k netsvcs"); len(l) != 0 {
+		t.Errorf("%q", l)
 	}
 }
 

@@ -97,7 +97,7 @@ type bin struct {
 
 func running(string) bool { return false }
 
-var programsAlive = func() []string { return nil } // the tests say what "runs"
+var programsAlive = func() ([]string, bool) { return nil, true } // the tests say what "runs"
 
 func namesOf(p string) int {
 	in, err := os.Stat(p)

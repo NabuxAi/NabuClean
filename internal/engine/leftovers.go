@@ -85,6 +85,32 @@ func leansOn(dir string) string {
 	return s.String()
 }
 
+var drivePath = regexp.MustCompile(`(?i)[a-z]:[\\/]`)
+
+// pathsIn takes the paths out of a command line. node.exe and python.exe lie somewhere else than the program they run:
+// only here stands whose files they need.
+func pathsIn(cmd string) []string {
+	var l []string
+	for at := 0; at < len(cmd); {
+		m := drivePath.FindStringIndex(cmd[at:])
+		if m == nil {
+			break
+		}
+		from := at + m[0]
+		end := `"` // a path in quotes may have spaces in it
+		if from == 0 || cmd[from-1] != '"' {
+			end = " \"\t"
+		}
+		to := strings.IndexAny(cmd[from:], end)
+		if to < 0 {
+			to = len(cmd) - from
+		}
+		l = append(l, strings.TrimRight(cmd[from:from+to], `'^,;)`))
+		at = from + max(to, m[1]-m[0])
+	}
+	return l
+}
+
 // awake tells whether a program runs from below dir now.
 func awake(dir string, alive []string) bool {
 	return slices.ContainsFunc(alive, func(p string) bool { return within(p, dir) })

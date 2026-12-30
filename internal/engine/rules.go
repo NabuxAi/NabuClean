@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -176,7 +175,7 @@ func (e *Engine) rules() []*rule {
 	}
 
 	// --- developer tools: never chosen beforehand, they are only downloaded again --------------------------
-	alive := sync.OnceValue(programsAlive)
+	alive, sure := programsAlive()
 	devParts := func(id string, depth int, dirs ...string) {
 		var s []spot
 		for _, p := range dirs {
@@ -186,8 +185,12 @@ func (e *Engine) rules() []*rule {
 		if r == nil {
 			return
 		}
+		if !sure {
+			r.Note, r.Locked = "open", true
+			return
+		}
 		for _, s := range r.spots { // some tools start programs right out of their cache: those parts stay, the rest may go
-			if len(heldParts(s.dir, depth, alive())) > 0 {
+			if len(heldParts(s.dir, depth, alive)) > 0 {
 				r.Note = "partly"
 				return
 			}
@@ -228,6 +231,9 @@ func (e *Engine) rules() []*rule {
 	add("dev", "jetbrains", false, false, "again", jet...)
 
 	// --- what piles up beside the programs and projects of today: shown, never chosen beforehand ------------
+	if !sure {
+		return out
+	}
 	for _, base := range []string{local, j(local, "Programs")} {
 		list, err := readDir(base)
 		if err != nil {
@@ -237,7 +243,7 @@ func (e *Engine) rules() []*rule {
 			if !p.dir || p.link {
 				continue
 			}
-			for _, v := range oldVersions(p.path, alive()) {
+			for _, v := range oldVersions(p.path, alive) {
 				if r := add("apps", "old:"+v.path, false, false, "older", spot{dir: v.path, self: true, links: true, asleep: v.path}); r != nil {
 					r.Name = pretty(p.name) + " " + v.name
 				}
@@ -245,7 +251,7 @@ func (e *Engine) rules() []*rule {
 		}
 	}
 	if home != "" {
-		for _, p := range idleProjects(home, e.excluded, alive()) {
+		for _, p := range idleProjects(home, e.excluded, alive) {
 			if r := add("dev", "idle:"+p.path, false, false, "idle", p.spots...); r != nil {
 				r.Name, r.Path = p.name, p.path
 			}

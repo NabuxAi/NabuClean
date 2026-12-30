@@ -138,7 +138,10 @@ func (s spot) staying() (hold []string, all bool) {
 	if s.part == 0 && s.asleep == "" {
 		return nil, false
 	}
-	alive := programsAlive()
+	alive, ok := programsAlive()
+	if !ok {
+		return nil, true
+	}
 	if s.asleep != "" && awake(s.asleep, alive) {
 		return nil, true
 	}
