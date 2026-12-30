@@ -13,12 +13,15 @@ A free cleaner for Windows 10 and 11, and for a Mac with macOS 13 or newer: one 
 | Applications | Uninstall and update (through each app's own uninstaller and winget) |
 | Windows | Ads, tips, tracking, Copilot and Recall off; programs and games packed smaller; hidden space; slow starts and crashes explained; the fastest DNS; which program holds a file; the right-click menu; devices without a driver |
 | Duplicates & Large | Exact duplicates, whole folders that exist twice, large and old files, old downloads |
-| Sort & Merge | Gives loose files folders, by type or as an AI suggests from their names; makes one folder out of several |
+| Sort & Merge | Gives loose files folders, by type or as an AI suggests from their names and your wish; makes one folder out of several |
 | Disk Map | Shows as bubbles where the space went |
 | Cloud Files | Frees local copies of files that are safely in OneDrive |
 | History | Everything it did, with the button that takes sorting and merging back |
 
 ## On a Mac
+
+[Download NabuClean for the Mac](https://github.com/NabuxAi/NabuClean/releases), open the DMG and drag the app to Applications. It is not notarized by
+Apple yet, so macOS refuses the first start: open System Settings, Privacy & Security, and press "Open Anyway".
 
 The same pages, with what a Mac has in their place:
 
@@ -42,9 +45,11 @@ The same pages, with what a Mac has in their place:
 - Temporary files younger than 3 days stay, and so does everything a running program uses. What may be your own work is
   listed by itself and never ticked beforehand.
 - It shows only numbers it measured.
-- Your files stay on your computer, and so do their names, with one exception that only you can start: sorting a folder
-  with AI sends the names, sizes and months of its loose files to our server, which passes them to a language model and
-  stores nothing. Sorting by type sends nothing.
+- Your files stay on your computer, and so do their names, with two exceptions that only you can start. Sorting a folder
+  with AI sends the names, sizes and months of its loose files and your wish. The assistant asks for permission first; it
+  sends your question with sizes, counts and names of programs, or the name, folder and size of the one item you ask about,
+  without your user name. Our server passes both to a language model and stores nothing. The assistant only gives advice.
+  Sorting by type sends nothing.
 - Once a day it asks our server whether there is a newer version; that can be switched off. What kind of PC it runs on is
   told only if you say yes at the first start, and the window shows exactly what that is before you decide.
 
@@ -55,6 +60,7 @@ Needs Go 1.26 or newer and Node 22 or newer, on any system:
     ./build.sh            # makes out/NabuClean.exe
     go test ./...         # tests of the engine
     ./build-mac.sh        # on a Mac with Apple's command line tools: makes out/NabuClean.app
+    ./build-mac.sh release   # the same for Intel and Apple processors, as a DMG
     mkdir -p out/t && TMPDIR=$PWD/out/t go test -tags mac ./internal/engine   # the engine with the real parts of a Mac
 
 `NabuClean.exe -selftest report.json` runs every scan once without a window and writes what it found. It changes nothing

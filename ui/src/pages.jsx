@@ -283,14 +283,15 @@ export function Activity({ back }) {
   );
 }
 
-const TOOLS = [['cleanup', 'system', 'temp'], ['cleanup', 'browser', 'globe'], ['cleanup', 'bins', 'trash'], ['cleanup', 'dev', 'code'], ['protection', 'guards', 'shieldok'], ['protection', 'health', 'heart'], ['performance', 'tasks', 'bolt'], ['performance', 'startup', 'rocket'], ['performance', 'processes', 'chip'], ['apps', 'uninstall', 'app'], ['apps', 'updates', 'update'], ['windows', 'switches', 'ads'], ['windows', 'squeeze', 'shrink'], ['windows', 'space', 'layers'], ['windows', 'boots', 'power'], ['windows', 'crashes', 'crash'], ['windows', 'names', 'dns'], ['windows', 'menu', 'menu'], ['windows', 'holders', 'held'], ['clutter', 'dups', 'dup'], ['clutter', 'large', 'archive'], ['clutter', 'downloads', 'folder'], ['sort', null, 'spark'], ['sort', 'merge', 'dup'], ['lens', null, 'search'], ['cloud', null, 'cloud']].filter(([m]) => !(MAC && m === 'windows'));
+export const TOOLS = [['cleanup', 'system', 'temp'], ['cleanup', 'browser', 'globe'], ['cleanup', 'bins', 'trash'], ['cleanup', 'dev', 'code'], ['protection', 'guards', 'shieldok'], ['protection', 'health', 'heart'], ['performance', 'tasks', 'bolt'], ['performance', 'startup', 'rocket'], ['performance', 'processes', 'chip'], ['apps', 'uninstall', 'app'], ['apps', 'updates', 'update'], ['windows', 'switches', 'ads'], ['windows', 'squeeze', 'shrink'], ['windows', 'space', 'layers'], ['windows', 'boots', 'power'], ['windows', 'crashes', 'crash'], ['windows', 'names', 'dns'], ['windows', 'menu', 'menu'], ['windows', 'holders', 'held'], ['clutter', 'dups', 'dup'], ['clutter', 'large', 'archive'], ['clutter', 'downloads', 'folder'], ['sort', null, 'spark'], ['sort', 'merge', 'dup'], ['lens', null, 'search'], ['cloud', null, 'cloud']].filter(([m]) => !(MAC && m === 'windows'));
+export const toolName = ([m, g], t) => (m === 'sort' ? (g ? t.sort.mergeTitle : t.sort.kindTitle) : g ? (m === 'windows' ? t.win.g : t.cards)[g][0] : t[m].name);
 export function Tools({ open }) {
   const t = useT();
   return (
     <div class="plain toolbox rise">
       <header><h2>{t.tools.name}</h2><p>{t.tools.desc}</p></header>
       <div class="tool-grid nodrag">
-        {TOOLS.map(([m, g, gl], i) => <button key={`${m}${g}`} class="tool lit" style={{ animationDelay: `${i * 22}ms` }} onClick={() => open(m, g)}><Glyph name={gl} tone={m} size={34} /><b>{m === 'sort' ? (g ? t.sort.mergeTitle : t.sort.kindTitle) : g ? (m === 'windows' ? t.win.g : t.cards)[g][0] : t[m].name}</b><small>{t[m].name}</small></button>)}
+        {TOOLS.map(([m, g, gl], i) => <button key={`${m}${g}`} class="tool lit" style={{ animationDelay: `${i * 22}ms` }} onClick={() => open(m, g)}><Glyph name={gl} tone={m} size={34} /><b>{toolName([m, g], t)}</b><small>{t[m].name}</small></button>)}
       </div>
     </div>
   );

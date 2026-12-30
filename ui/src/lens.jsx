@@ -8,6 +8,7 @@ import { S, scan, fail } from './flows.js';
 import { call } from './api.js';
 import { num, size, useT } from './i18n.js';
 import { MAC } from './modules.js';
+import { asks } from './ask.jsx';
 
 // Packs circles tightly around the middle: every circle takes the free place touching two others that lies nearest
 // to the centre. The radius follows the sixth root of the size, so small folders stay readable beside huge ones.
@@ -99,6 +100,7 @@ export function LensPick({ start }) {
   );
 }
 
+const what = asks('lens');
 export function LensMap({ root, ask, remove }) {
   const t = useT();
   const [path, setPath] = useState(root);
@@ -153,6 +155,7 @@ export function LensMap({ root, ask, remove }) {
                 <Check on={sel.has(x.path)} locked={x.protected} onClick={() => toggle(x)} label={x.name} />
                 <Glyph name={x.dir ? 'folder' : kindOf(x.name)} tone="lens" size={24} />
                 <b class="grow" dir="auto">{x.name}</b>
+                <button class="mini nodrag" title={t.ask.what} aria-label={`${t.ask.what} ${x.name}`} onClick={(e) => { e.stopPropagation(); what(x); }}><Line name="help" size={16} w={1.8} /></button>
                 <span class="dimmer num">{x.denied ? t.noAccess : size(x.bytes)}</span>
               </div>
             ))}

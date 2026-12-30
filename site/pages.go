@@ -154,6 +154,8 @@ func newSite(cfg config, dist fs.FS) (*site, error) {
 	m.HandleFunc("POST /api/hello", s.hello)
 	m.HandleFunc("POST /api/forget", s.forget)
 	m.HandleFunc("POST /api/sort", s.sortFiles)
+	m.HandleFunc("POST /api/explain", s.explain)
+	m.HandleFunc("POST /api/ask", s.talk)
 	s.adminRoutes(m)
 	s.mux = m
 	return s, nil

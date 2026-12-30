@@ -7,7 +7,7 @@ const OWN = {
   en: {
     adminNeed: 'Only an administrator can change this', adminGo: 'Allow full access', adminWhy: 'With "Full Disk Access" NabuClean also sees the Trash and the caches of apps from the App Store. System Settings opens; switch NabuClean on there and open it again.',
     uninstallText: 'The app, its settings and its caches go to the Trash. What it keeps in "Application Support" stays, because your own work may be in there.', quitText: 'The app is asked to quit, as in its own menu.',
-    aboutText: 'NabuClean finds what your Mac no longer needs. Your files stay on this Mac, and so do their names, unless you choose to sort them with AI. Nothing else is sent anywhere.',
+    aboutText: 'NabuClean finds what your Mac no longer needs. Your files stay on this Mac, and so do their names, unless you sort them with AI or ask the assistant about them. Nothing else is sent anywhere.',
     cleanup: { f: [['temp', 'System and temporary files'], ['globe', 'Browser and app caches'], ['trash', 'The Trash on every drive']] },
     protection: { desc: 'Checks the guards of your Mac: Gatekeeper, FileVault, firewall, updates and the health of your drives.', f: [['shieldok', 'Guards of macOS'], ['wall', 'Firewall and encryption'], ['heart', 'Drive health']], look: 'Looking at the guards…' },
     performance: { desc: 'Keep your Mac quick: run upkeep tasks and decide what may start with it.', head: () => 'Run a task when something is stuck\nand decide what starts by itself.' },
@@ -22,7 +22,7 @@ const OWN = {
   fa: {
     adminNeed: 'فقط مدیر سیستم می‌تواند عوضش کند', adminGo: 'اجازهٔ دسترسی کامل', adminWhy: 'با «Full Disk Access» نابوکلین سطل زباله و حافظهٔ پنهان برنامه‌های App Store را هم می‌بیند. تنظیمات مک باز می‌شود؛ آنجا NabuClean را روشن کنید و برنامه را دوباره باز کنید.',
     uninstallText: 'برنامه با تنظیمات و حافظهٔ پنهانش به سطل زباله می‌رود. چیزی که در «Application Support» نگه داشته می‌ماند، چون شاید کار خودتان آنجا باشد.', quitText: 'از برنامه خواسته می‌شود بسته شود، مثل گزینهٔ Quit در منوی خودش.',
-    aboutText: 'نابوکلین چیزهایی را پیدا می‌کند که مک شما دیگر لازم ندارد. فایل‌ها روی همین مک می‌مانند؛ نامشان هم، مگر اینکه مرتب‌سازی با هوش مصنوعی را انتخاب کنید. چیز دیگری جایی فرستاده نمی‌شود.',
+    aboutText: 'نابوکلین چیزهایی را پیدا می‌کند که مک شما دیگر لازم ندارد. فایل‌ها روی همین مک می‌مانند؛ نامشان هم، مگر اینکه با هوش مصنوعی مرتبشان کنید یا از دستیار دربارهٔ آن‌ها بپرسید. چیز دیگری جایی فرستاده نمی‌شود.',
     cleanup: { f: [['temp', 'فایل‌های موقت و سیستمی'], ['globe', 'حافظهٔ پنهان مرورگر و برنامه‌ها'], ['trash', 'سطل زبالهٔ همهٔ درایوها']] },
     protection: { desc: 'نگهبان‌های مک را بررسی می‌کند: Gatekeeper، FileVault، فایروال، به‌روزرسانی و سلامت هارد.', f: [['shieldok', 'نگهبان‌های macOS'], ['wall', 'فایروال و رمزگذاری'], ['heart', 'سلامت هارد']], look: 'نگاه به نگهبان‌ها…' },
     performance: { desc: 'مک را سریع نگه دارید: کارهای نگهداری را اجرا کنید و ببینید چه چیزی خودکار اجرا می‌شود.', head: () => 'وقتی چیزی گیر کرد یک کار را اجرا کنید\nو ببینید چه چیزی خودکار اجرا می‌شود.' },
