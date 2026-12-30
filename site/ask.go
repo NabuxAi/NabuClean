@@ -45,7 +45,7 @@ what: one or two short sentences: what it is and which program or part of the sy
 safe: "yes" only when it is certain that nothing is lost: caches, temporary files, logs, old installers, things that are made again by themselves. "care" when it may hold the owner's own work, settings or sign-ins, when a program needs it, or when you are not sure. "no" when the system or a program stops working without it.
 In the lists startup and processes the question is whether it may be switched off or quit, not deleted. In the list of apps it is whether the app may be uninstalled.
 why: one or two short sentences: what happens when it goes.
-instead: only if there is a better way than deleting it, such as a setting inside its program. Otherwise empty.
+instead: only if there is a better way than deleting it, and only one with the mouse, such as a setting inside its program. Never a command for a terminal. Otherwise empty.
 Never invent facts about an unknown name. Never tell the owner to type commands. No formatting. Write in %s.`
 
 const explainCall = `{"type":"function","function":{"name":"explain","description":"Explains the item to its owner.",
