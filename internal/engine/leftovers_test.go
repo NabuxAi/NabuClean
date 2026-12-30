@@ -199,7 +199,7 @@ func TestCrowdedTemp(t *testing.T) {
 	if i := got[in]; i.Bytes != 200<<20 || i.Selected || i.Locked || i.Note != "inside" {
 		t.Errorf("the old part of a crowded folder: %+v", i)
 	}
-	for _, d := range []string{"clone", "claude/two"} {
+	for _, d := range []string{"clone", "claude/two/repo"} {
 		if i := got["tmp:"+p.path(temp+d)]; !i.Locked || i.Note != "git" {
 			t.Errorf("a project is shown but locked: %s %+v", d, i)
 		}
