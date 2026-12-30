@@ -84,3 +84,14 @@ func TestWrittenBreak(t *testing.T) {
 		}
 	}
 }
+
+func TestForExperts(t *testing.T) {
+	for s, want := range map[string]bool{
+		"Run npm cache clean in the Terminal.": true, "در ترمینال اجرا کنید": true, "Open PowerShell": true,
+		"Delete old photos inside the Photos app.": false, "از تنظیمات خود برنامه خاموشش کنید": false,
+	} {
+		if forExperts.MatchString(s) != want {
+			t.Errorf("%q", s)
+		}
+	}
+}
