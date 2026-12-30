@@ -1,8 +1,8 @@
 # NabuClean
 
-A free cleaner for Windows 10 and 11, and for a Mac with macOS 13 or newer: one window, one round button, no installer. Persian and English.
+A free cleaner for Windows 10 and 11, and for a Mac with macOS 13 or newer: one window, one round button. Installed or portable, in Persian and English.
 
-**نابوکلین** یک پاک‌کنندهٔ رایگان برای ویندوز ۱۰ و ۱۱ و مک (macOS 13 به بعد) است: یک پنجره، یک دکمهٔ گرد، بدون نصب. فارسی و انگلیسی.
+**نابوکلین** یک پاک‌کنندهٔ رایگان برای ویندوز ۱۰ و ۱۱ و مک (macOS 13 به بعد) است: یک پنجره، یک دکمهٔ گرد. نصبی یا پورتابل، فارسی و انگلیسی.
 
 | Page | What it does |
 | --- | --- |
@@ -18,10 +18,23 @@ A free cleaner for Windows 10 and 11, and for a Mac with macOS 13 or newer: one 
 | Cloud Files | Frees local copies of files that are safely in OneDrive |
 | History | Everything it did, with the button that takes sorting and merging back |
 
-## On a Mac
+On every page **Ask AI** answers questions about your computer from what the scans found, and the question mark beside an
+item says what it is and whether it can go. It only gives advice; you decide what is removed.
 
-[Download NabuClean for the Mac](https://github.com/NabuxAi/NabuClean/releases), open the DMG and drag the app to Applications. It is not notarized by
-Apple yet, so macOS refuses the first start: open System Settings, Privacy & Security, and press "Open Anyway".
+## Download
+
+All files are on the [page of releases](https://github.com/NabuxAi/NabuClean/releases/latest).
+
+| | Installer | Portable |
+| --- | --- | --- |
+| Windows 10 and 11, 64 bits | `…-windows-setup.exe`: for your account, without administrator rights, with an uninstaller in the list of apps | `…-windows-portable.zip` |
+| Mac with macOS 13 or newer, Intel and Apple processors | `…-mac-installer.pkg`: into Applications | `…-mac-portable.zip` |
+
+The portable copy keeps its settings and history in the folder `NabuClean-data` beside it. NabuClean has no paid
+certificate yet, so both systems warn once. On Windows press "More info" and "Run anyway". On a Mac open System Settings,
+Privacy & Security, and press "Open Anyway".
+
+## On a Mac
 
 The same pages, with what a Mac has in their place:
 
@@ -60,7 +73,8 @@ Needs Go 1.26 or newer and Node 22 or newer, on any system:
     ./build.sh            # makes out/NabuClean.exe
     go test ./...         # tests of the engine
     ./build-mac.sh        # on a Mac with Apple's command line tools: makes out/NabuClean.app
-    ./build-mac.sh release   # the same for Intel and Apple processors, as a DMG
+    ./build.sh release       # also the installer and the portable copy; the installer needs NSIS (makensis)
+    ./build-mac.sh release   # the same for a Mac, for Intel and Apple processors
     mkdir -p out/t && TMPDIR=$PWD/out/t go test -tags mac ./internal/engine   # the engine with the real parts of a Mac
 
 `NabuClean.exe -selftest report.json` runs every scan once without a window and writes what it found. It changes nothing

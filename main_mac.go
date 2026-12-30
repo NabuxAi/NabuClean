@@ -43,7 +43,12 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	a := &App{dir: filepath.Join(home, "NabuClean"), ready: make(chan struct{})}
+	exe, err := os.Executable()
+	if err != nil {
+		fail(err)
+	}
+	bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe))) // NabuClean.app, the program lies in Contents/MacOS
+	a := &App{dir: dataDir(filepath.Join(home, "NabuClean"), bundle), ready: make(chan struct{})}
 	if *check != "" {
 		if err := selfTest(*check, a.dir, *only); err != nil {
 			fail(err)
