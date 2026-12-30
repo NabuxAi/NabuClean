@@ -163,9 +163,12 @@ func TestAwakeAfterScan(t *testing.T) {
 	old := programsAlive
 	programsAlive = func() ([]string, bool) { return []string{f}, true }
 	defer func() { programsAlive = old }()
-	p.job("run", "cleanup", map[string]any{"items": []string{id}})
+	out, _ := p.job("run", "cleanup", map[string]any{"items": []string{id}})
 	if !exists(f) {
 		t.Error("a running program was removed")
+	}
+	if o := out.(*Outcome); !slices.Contains(o.Failed, id) {
+		t.Errorf("it stayed, but nobody is told: %+v", o)
 	}
 }
 

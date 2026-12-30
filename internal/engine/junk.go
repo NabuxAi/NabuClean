@@ -157,6 +157,16 @@ func (s spot) staying() (hold []string, all bool) {
 	return hold, false
 }
 
+// awake says that all of this has to stay because of a program that runs now.
+func (u *rule) awake() bool {
+	for _, s := range u.spots {
+		if _, all := s.staying(); !all {
+			return false
+		}
+	}
+	return len(u.spots) > 0
+}
+
 func among(l []string, p string) bool {
 	return slices.ContainsFunc(l, func(q string) bool { return samePath(p, q) })
 }
@@ -438,6 +448,9 @@ func (e *Engine) runCleanup(ctx context.Context, r *reporter, a jobArgs) (any, e
 					continue
 				}
 				e.wipeSpot(ctx, s, gone, skipped)
+			}
+			if r.bytes.Load() == start && u.bytes > 0 && ctx.Err() == nil && u.awake() { // a program came to life since the scan
+				err = errOpen
 			}
 		}
 		before += u.bytes
