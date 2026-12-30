@@ -6,14 +6,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
 )
 
 func samePath(a, b string) bool {
-	if runtime.GOOS == "windows" {
+	if anyCase {
 		return strings.EqualFold(a, b)
 	}
 	return a == b
@@ -45,6 +44,7 @@ type entry struct {
 	pin   bool // the user wants this cloud file on this PC
 	id    uint64
 	born  time.Time // when it came to this drive; zero when unknown
+	live  bool      // a socket or a pipe: two programs talk through it
 }
 
 // fresh is the younger of "written" and "came here": an unpacked file often carries an old date.
@@ -203,8 +203,6 @@ func wipe(ctx context.Context, root string, self, follow bool, keep func(entry) 
 		_ = remove(root)
 	}
 }
-
-func remove(p string) error { return os.Remove(p) }
 
 func exists(p string) bool { _, err := os.Lstat(p); return err == nil }
 func isDir(p string) bool  { in, err := os.Stat(p); return err == nil && in.IsDir() }

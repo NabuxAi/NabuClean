@@ -201,6 +201,8 @@ type bin struct {
 	bytes, count int64
 }
 
+func (b bin) name() string { return b.letter + ":" }
+
 // recycleBins asks every drive for its bin, all at once. A full bin takes a while to count and a dying drive may never
 // answer, so the answers are collected later, and only for so long.
 func recycleBins() (collect func(context.Context, time.Duration) []bin) {
@@ -407,6 +409,7 @@ func diskOf(letter string) (kind string, disk int) {
 
 // Info is what the window needs to know at the start.
 type Info struct {
+	Platform    string  `json:"platform"` // windows or mac
 	OS          string  `json:"os"`
 	Build       int     `json:"build"`
 	Elevated    bool    `json:"elevated"`
@@ -418,7 +421,7 @@ type Info struct {
 
 func (e *Engine) info() Info {
 	v := windows.RtlGetVersion()
-	in := Info{OS: "Windows", Build: int(v.BuildNumber), Elevated: elevated(), Transparent: !e.Solid, Version: Version, Lang: Language(), Drives: drives()}
+	in := Info{Platform: "windows", OS: "Windows", Build: int(v.BuildNumber), Elevated: elevated(), Transparent: !e.Solid, Version: Version, Lang: Language(), Drives: drives()}
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, registry.QUERY_VALUE|registry.WOW64_64KEY); err == nil {
 		if s, _, err := k.GetStringValue("ProductName"); err == nil {
 			if v.BuildNumber >= 22000 {

@@ -162,7 +162,15 @@ func link(t *testing.T, target, name string) bool {
 	return true
 }
 
+// The cleaning list of a Mac is another one; mac_test.go looks at it.
+func windowsList(t *testing.T) {
+	if closedPackages {
+		t.Skip("only for the places of Windows")
+	}
+}
+
 func TestCleanup(t *testing.T) {
+	windowsList(t)
 	p := newPC(t)
 	const L, R = "Users/Me/AppData/Local/", "Users/Me/AppData/Roaming/"
 	old1 := p.put(L+"Temp/old.tmp", 5000)
@@ -312,6 +320,7 @@ func TestTempDir(t *testing.T) {
 
 // What lies behind a link belongs to somebody else, unless the link is a cache that was moved to another place.
 func TestLinks(t *testing.T) {
+	windowsList(t)
 	p := newPC(t)
 	const L = "Users/Me/AppData/Local/"
 	program := p.put("Program Files/Editor/editor.exe", 9000)
@@ -398,6 +407,7 @@ func TestWalk(t *testing.T) {
 }
 
 func TestProtected(t *testing.T) {
+	windowsList(t)
 	p := newPC(t)
 	for s, want := range map[string]bool{
 		"": true, "Windows": true, "Windows/System32/drivers/x.sys": true, "Windows/Temp": true, "Program Files": true, "Program Files (x86)": true, "Program Files/Some App": false, "Program Files/WindowsApps/x": true, "Program Files/Common Files": true,

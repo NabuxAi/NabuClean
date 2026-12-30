@@ -16,6 +16,7 @@ func (p *pc) held(path string) Held {
 }
 
 func TestHolders(t *testing.T) {
+	windowsList(t) // here the test itself has the file open, and a Mac does not count that
 	p := newPC(t)
 	p.put("work/deep/report.docx", 100)
 	p.put("work/free.txt", 100)

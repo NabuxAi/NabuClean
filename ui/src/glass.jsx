@@ -2,6 +2,8 @@
 // for a rounded slab, and a thin light runs along the edge. Chromium applies it as an SVG backdrop filter.
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
+import { MAC } from './modules.js';
+
 const cache = new Map();
 let seq = 0;
 
@@ -72,7 +74,7 @@ export function useLiquid({ radius = 16, bezel = 14, thick = 18, ior = 1.5, blur
   const id = useRef(`lg${++seq}`).current;
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || !on) return undefined;
+    if (!el || !on || MAC) return undefined;   // the web view of a Mac cannot bend what lies behind, it only blurs
     let t = 0;
     const measure = () => {
       const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
@@ -106,7 +108,7 @@ export function useLiquid({ radius = 16, bezel = 14, thick = 18, ior = 1.5, blur
       </filter>
     </svg>
   );
-  const style = f ? { backdropFilter: `url(#${id})` } : { backdropFilter: `blur(${blur * 2}px)` };
+  const style = f ? { backdropFilter: `url(#${id})` } : { backdropFilter: `blur(${blur * 2}px)`, ...(MAC && { backdropFilter: `blur(${blur * 2.5}px) saturate(${saturate})`, WebkitBackdropFilter: `blur(${blur * 2.5}px) saturate(${saturate})` }) };
   return { ref, svg, style };
 }
 

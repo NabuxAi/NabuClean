@@ -78,14 +78,13 @@ func (e *Engine) scanProtection(ctx context.Context, r *reporter, _ jobArgs) (an
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	order := []string{"antivirus", "signatures", "threats", "firewall", "uac", "smartscreen", "updates", "reboot", "space"}
 	by := map[string]Check{}
 	for _, c := range res.Checks {
 		by[c.ID] = c
 	}
 	out := res
 	out.Checks = []Check{}
-	for _, id := range order {
+	for _, id := range checkOrder {
 		c, ok := by[id]
 		if !ok {
 			c = Check{ID: id, State: "unknown"}
@@ -104,6 +103,9 @@ func (e *Engine) scanProtection(ctx context.Context, r *reporter, _ jobArgs) (an
 	out.Threats = append([]Threat{}, out.Threats...)
 	return out, nil
 }
+
+// The checks in the order they are shown.
+var windowsChecks = []string{"antivirus", "signatures", "threats", "firewall", "uac", "smartscreen", "updates", "reboot", "space"}
 
 // guard is one part of the check. Parts run side by side, a slow one holds nobody up.
 type guard struct {

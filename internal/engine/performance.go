@@ -53,11 +53,13 @@ type Performance struct {
 	Memory      memory    `json:"memory"`
 }
 
-// The upkeep tasks. weekly ones are recommended again after seven days.
-var upkeep = []struct {
+// chore is one upkeep task. weekly ones are recommended again after seven days.
+type chore struct {
 	id            string
 	admin, weekly bool
-}{{"sigs", false, true}, {"trim", true, true}, {"dns", false, true}, {"icons", false, false}, {"store", false, false}, {"component", true, false}, {"explorer", false, false}, {"sfc", true, false}}
+}
+
+var windowsUpkeep = []chore{{"sigs", false, true}, {"trim", true, true}, {"dns", false, true}, {"icons", false, false}, {"store", false, false}, {"component", true, false}, {"explorer", false, false}, {"sfc", true, false}}
 
 func (e *Engine) scanPerformance(ctx context.Context, r *reporter, _ jobArgs) (any, error) {
 	p := Performance{Recommended: []string{}, Tasks: []Task{}, Startup: []Startup{}, Processes: []Process{}}
