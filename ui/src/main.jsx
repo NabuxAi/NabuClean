@@ -10,6 +10,7 @@ import { LensMap, LensPick } from './lens.jsx';
 import { explain, windowsView } from './windows.jsx';
 import { Consent, FactList, NewsPill, NewsRow, answer } from './online.jsx';
 import { Glass, followLight } from './glass.jsx';
+import { AskPanel, WhatIs, openAsk } from './ask.jsx';
 import { Line } from './icons.jsx';
 import { S, act, fail, halt, loadActivity, over, refreshInfo, resume, scan, set, smartRun, smartScan, smartStop, useStore, bump } from './flows.js';
 import { call, inApp, isDemo, win } from './api.js';
@@ -141,6 +142,7 @@ function App() {
           <div class="tops">
             {info && !sorting && !mgr && (MAC ? ['cleanup'] : ['cleanup', 'performance', 'windows']).includes(need) && S.info && !S.info.elevated && <button class="elevate nodrag" title={t.adminWhy} onClick={() => call('Elevate').catch(fail)}><Line name="shield" size={14} />{t.adminGo}</button>}
             <NewsPill />
+            <button class="elevate nodrag" onClick={openAsk}><Line name="spark" size={15} w={1.8} />{t.ask.name}</button>
           </div>
           <button class="gear nodrag" aria-label={t.settings} onClick={() => setGear(!gear)}><Line name="gear" size={17} w={1.7} /></button>
           {isMod && !mgr && (phase === 'results' || phase === 'done') && <button class="startover nodrag" onClick={() => over(route)}><Line name={route === 'smart' ? 'restart' : t.dir === 'rtl' ? 'next' : 'back'} size={15} w={2.4} />{t.startOver}</button>}
@@ -167,6 +169,8 @@ function App() {
           </main>
           {gear && <Settings t={t} close={() => setGear(false)} />}
           {asking && S.settings.stats === undefined && <Consent />}
+          {S.ask && S.ask.open && <AskPanel open={(m, g) => { setMgr(null); setGear(false); openTool(m, g); }} />}
+          {S.what && <WhatIs />}
           {S.sort.ask && <AskWay close={() => { S.sort.ask = null; bump(); }} />}
           {route === 'sort' && S.sort.box && S.sort.box.open && <MergeBox close={() => { S.sort.box.open = false; bump(); }} />}
           {q && <Confirm q={q} done={(ok) => { const f = q.run; setQ(null); if (ok) f(); }} />}
@@ -210,6 +214,7 @@ function Settings({ t, close }) {
         <div class="set-row"><span>{t.online.tell} <button class="link nodrag" onClick={() => setFacts(!facts)}>{t.online.what}</button></span><Toggle on={!!s.stats} label={t.online.tell} onClick={() => answer(!s.stats)} /></div>
         {facts && <FactList />}
         </>}
+        <div class="set-row"><span>{t.ask.setting}<small>{t.ask.settingText}</small></span><Toggle on={!!s.ask} label={t.ask.setting} onClick={() => save({ ask: !s.ask })} /></div>
         <Folders k="roots" label={t.roots} add={t.addRoot} />
         <Folders k="exclude" label={t.exclude} add={t.addFolder} />
         {!MAC && <NewsRow />}

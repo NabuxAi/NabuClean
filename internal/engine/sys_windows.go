@@ -419,9 +419,11 @@ type Info struct {
 	Drives      []Drive `json:"drives"`
 }
 
+const platform = "windows"
+
 func (e *Engine) info() Info {
 	v := windows.RtlGetVersion()
-	in := Info{Platform: "windows", OS: "Windows", Build: int(v.BuildNumber), Elevated: elevated(), Transparent: !e.Solid, Version: Version, Lang: Language(), Drives: drives()}
+	in := Info{Platform: platform, OS: "Windows", Build: int(v.BuildNumber), Elevated: elevated(), Transparent: !e.Solid, Version: Version, Lang: Language(), Drives: drives()}
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, registry.QUERY_VALUE|registry.WOW64_64KEY); err == nil {
 		if s, _, err := k.GetStringValue("ProductName"); err == nil {
 			if v.BuildNumber >= 22000 {

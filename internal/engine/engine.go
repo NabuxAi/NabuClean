@@ -19,7 +19,7 @@ import (
 )
 
 // Version is shown in the settings and decides what counts as newer.
-var Version = "1.1.0"
+var Version = "1.2.0"
 
 // Event is what a running job tells the window.
 type Event struct {
@@ -192,6 +192,10 @@ func (e *Engine) Call(method string, args json.RawMessage) (res any, err error) 
 		return e.setSwitches(a.IDs, a.Enabled)
 	case "Quit":
 		return struct{}{}, e.quit(a.ID)
+	case "Explain":
+		return e.explain(args)
+	case "Ask":
+		return e.ask(args)
 	case "Uninstall":
 		return struct{}{}, e.uninstall(a.ID)
 	}
@@ -261,6 +265,7 @@ type jobArgs struct {
 	Quick  bool     `json:"quick"`
 	Name   string   `json:"name"`
 	Way    string   `json:"way"`
+	Wish   string   `json:"wish"`
 	Lang   string   `json:"lang"`
 	Groups []group  `json:"groups"`
 }

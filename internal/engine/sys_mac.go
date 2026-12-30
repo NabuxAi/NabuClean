@@ -255,8 +255,10 @@ type Info struct {
 	Drives      []Drive `json:"drives"`
 }
 
+const platform = "mac"
+
 func (e *Engine) info() Info {
-	return Info{Platform: "mac", OS: "macOS " + macVersion(), Elevated: elevated(), Transparent: false, Version: Version, Lang: Language(), Drives: drives()}
+	return Info{Platform: platform, OS: "macOS " + macVersion(), Elevated: elevated(), Transparent: false, Version: Version, Lang: Language(), Drives: drives()}
 }
 
 func macVersion() string {

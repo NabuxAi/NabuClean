@@ -139,8 +139,10 @@ type Info struct {
 	Drives      []Drive `json:"drives"`
 }
 
+const platform = "windows"
+
 func (e *Engine) info() Info {
-	return Info{Platform: "windows", OS: "Test", Build: 1, Elevated: elevated(), Transparent: !e.Solid, Version: Version, Lang: "en", Drives: drives()}
+	return Info{Platform: platform, OS: "Test", Build: 1, Elevated: elevated(), Transparent: !e.Solid, Version: Version, Lang: "en", Drives: drives()}
 }
 
 func region() string { return os.Getenv("NC_REGION") }

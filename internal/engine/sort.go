@@ -2,17 +2,12 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
-	"time"
 )
 
 // Sorting: the loose files of one folder get folders. Who suggests them is up to the user: a language model, which is
@@ -56,6 +51,8 @@ var (
 const (
 	sortMost  = 6000 // files of one folder
 	sortBatch = 150  // names in one question
+
+	secondLook = 4 // so many names left out are worth another question
 )
 
 // Place is one of the user's folders in which loose files gather.
@@ -130,7 +127,7 @@ func (e *Engine) scanSort(ctx context.Context, r *reporter, a jobArgs) (any, err
 
 	var put map[string][]entry
 	if a.Way == "ai" && len(files) > 0 {
-		if put, err = e.suggest(ctx, r, files, have, a.Lang); err != nil {
+		if put, err = e.suggest(ctx, r, files, have, a); err != nil {
 			if ctx.Err() != nil {
 				return nil, nil
 			}
@@ -199,9 +196,11 @@ func (e *Engine) scanSort(ctx context.Context, r *reporter, a jobArgs) (any, err
 
 var errBusy = errors.New("our server has had enough questions for today")
 
-// question is all that leaves the PC: names, how many look alike, size and month.
+// question is all that leaves the PC: names, how many look alike, size and month, and what the user asked for.
 type question struct {
 	Lang    string     `json:"lang"`
+	OS      string     `json:"os"`
+	Wish    string     `json:"wish,omitempty"` // how the user would like it, in own words
 	Files   []nameLine `json:"files"`
 	Folders []string   `json:"folders"` // the ones that are there
 	Names   []string   `json:"names"`   // the ones suggested for the names before
@@ -247,7 +246,7 @@ func alike(files []entry) [][]entry {
 	return out
 }
 
-func (e *Engine) suggest(ctx context.Context, r *reporter, files []entry, have []string, lang string) (map[string][]entry, error) {
+func (e *Engine) suggest(ctx context.Context, r *reporter, files []entry, have []string, a jobArgs) (map[string][]entry, error) {
 	groups := alike(files)
 	put := map[string][]entry{}
 	spelled := map[string]string{} // key of a name -> the way it was written first
@@ -258,9 +257,9 @@ func (e *Engine) suggest(ctx context.Context, r *reporter, files []entry, have [
 		have = have[:60]
 	}
 	var names []string
-	for at := 0; at < len(groups); at += sortBatch {
-		part := groups[at:min(at+sortBatch, len(groups))]
-		q := question{Lang: lang, Folders: have, Names: names}
+	placed := map[string]bool{}
+	ask := func(part [][]entry) error {
+		q := question{Lang: a.Lang, OS: platform, Wish: strings.TrimSpace(a.Wish), Folders: have, Names: names}
 		for _, g := range part {
 			x := g[len(g)/2]
 			l := nameLine{Name: x.name, MB: int(x.full >> 20), Month: x.mtime.Format("2006-01")}
@@ -273,9 +272,9 @@ func (e *Engine) suggest(ctx context.Context, r *reporter, files []entry, have [
 			q.Files = append(q.Files, l)
 		}
 		r.on(part[0][0].name)
-		s, err := e.askSorter(ctx, q)
-		if err != nil {
-			return nil, err
+		var s suggestion
+		if err := askHome(ctx, "/api/sort", q, &s); err != nil {
+			return err
 		}
 		used := map[int]bool{}
 		for _, f := range s.Folders {
@@ -293,55 +292,38 @@ func (e *Engine) suggest(ctx context.Context, r *reporter, files []entry, have [
 				if i >= 0 && i < len(part) && !used[i] {
 					used[i] = true
 					put[n] = append(put[n], part[i]...)
+					placed[part[i][0].path] = true
 				}
 			}
 			if len(put[n]) == 0 {
 				delete(put, n)
 			}
 		}
-		r.at(0.05 + 0.95*float64(at+len(part))/float64(len(groups)))
+		return nil
+	}
+	for at := 0; at < len(groups); at += sortBatch {
+		part := groups[at:min(at+sortBatch, len(groups))]
+		if err := ask(part); err != nil {
+			return nil, err
+		}
+		r.at(0.05 + 0.85*float64(at+len(part))/float64(len(groups)))
+	}
+	// A long list makes a model careless. What it left out gets a second look, now that all the folders are known.
+	var rest [][]entry
+	for _, g := range groups {
+		if !placed[g[0].path] {
+			rest = append(rest, g)
+		}
+	}
+	if len(rest) >= secondLook && len(rest) < len(groups) {
+		if err := ask(rest[:min(sortBatch, len(rest))]); err != nil && ctx.Err() != nil {
+			return nil, err // any other failure leaves those files where they are
+		}
 	}
 	if len(put) == 0 {
 		return nil, errors.New("no suggestion")
 	}
 	return put, nil
-}
-
-func (e *Engine) askSorter(ctx context.Context, q question) (*suggestion, error) {
-	b, err := json.Marshal(q)
-	if err != nil {
-		return nil, err
-	}
-	last := errors.New("no server answered")
-	for try := 0; try < 2; try++ {
-		for _, home := range near() {
-			c, cancel := context.WithTimeout(ctx, 75*time.Second)
-			s, err := func() (*suggestion, error) {
-				defer cancel()
-				res, err := ask1(c, http.MethodPost, home+"/api/sort", b)
-				if err != nil {
-					return nil, err
-				}
-				defer res.Body.Close()
-				if res.StatusCode == http.StatusTooManyRequests {
-					return nil, errBusy
-				}
-				if res.StatusCode != http.StatusOK {
-					return nil, fmt.Errorf("the server answered %d", res.StatusCode)
-				}
-				var s suggestion
-				return &s, json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&s)
-			}()
-			if err == nil {
-				return s, nil
-			}
-			if ctx.Err() != nil || errors.Is(err, errBusy) {
-				return nil, err
-			}
-			last = err
-		}
-	}
-	return nil, last
 }
 
 // ---- without internet ----

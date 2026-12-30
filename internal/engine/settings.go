@@ -18,6 +18,7 @@ type Settings struct {
 	NoUpdate bool  `json:"noUpdate,omitempty"` // new versions only when asked for
 
 	SortWay string `json:"sortWay,omitempty"` // ai: names of files may go to our server; kind: by type, without internet
+	Ask     bool   `json:"ask,omitempty"`     // questions to the assistant may go to our server
 }
 
 func (s *Settings) tidy() {

@@ -25,7 +25,7 @@ export async function setWay(way) {
 export function startSort(path, t) {
   if (!S.settings.sortWay) { S.sort.ask = path; bump(); return; }
   S.sort.mode = 'sort';
-  scan('sort', { path, way: S.settings.sortWay, lang: t.dir === 'rtl' ? 'fa' : 'en' }).then(() => {
+  scan('sort', { path, way: S.settings.sortWay, wish: S.sort.wish || '', lang: t.dir === 'rtl' ? 'fa' : 'en' }).then(() => {
     const r = S.sort.result;
     if (S.sort.phase !== 'results' || !r) return;
     // the plan is ours from here on: names can be changed and files taken out
@@ -127,6 +127,19 @@ export function AskWay({ close }) {
   );
 }
 
+// The wish in the user's own words. It goes along with the names, so it is only there for sorting with AI.
+function Wish({ label, go, goLabel }) {
+  const t = useT();
+  const [v, setV] = useState(S.sort.wish || '');
+  return (
+    <form class="wish nodrag" onSubmit={(e) => { e.preventDefault(); if (go) go(); }}>
+      <Line name="spark" size={16} w={1.8} />
+      <input value={v} maxLength={300} dir={v ? 'auto' : undefined} placeholder={t.sort.wishHint} aria-label={label} onInput={(e) => { setV(e.target.value); S.sort.wish = e.target.value; }} />
+      {go && <button class="btn tiny">{goLabel}</button>}
+    </form>
+  );
+}
+
 // ---- under the introduction --------------------------------------------------------------------------------
 export function SortPick() {
   const t = useT();
@@ -139,6 +152,7 @@ export function SortPick() {
     <div class="sortpick">
       <div class="sortway nodrag">
         <div class="seg">{[['ai', w.ai], ['kind', w.kind]].map(([k, l]) => <button key={k} class={way === k ? 'on' : ''} aria-pressed={way === k} onClick={() => setWay(k)}>{l}</button>)}</div>
+        {way !== 'kind' && <Wish label={w.wish} />}
         <small>{way === 'kind' ? w.kindShort : w.aiShort}</small>
       </div>
       <div class="drives small nodrag">
@@ -171,7 +185,8 @@ export function SortPlan({ open }) {
       <div class="res-head">
         <h2>{plan.length ? w.head(num(files), num(folders), called(r.path, w)) : w.headNone(called(r.path, w))}</h2>
         {r.note && <p class="res-note"><Line name="info" size={14} />{w.notes[r.note]}</p>}
-        {plan.length > 0 && <Glass as="button" class="btn nodrag" radius={10} bezel={7} thick={9} onClick={() => open(plan[0].id)}>{w.all}</Glass>}
+        <div class="sort-acts">{plan.length > 0 && <Glass as="button" class="btn nodrag" radius={10} bezel={7} thick={9} onClick={() => open(plan[0].id)}>{w.all}</Glass>}
+        {r.way === 'ai' && <Wish label={w.wish} go={() => startSort(r.path, t)} goLabel={w.again} />}</div>
       </div>
       <div class="bins">
         {shown.map((f, i) => {

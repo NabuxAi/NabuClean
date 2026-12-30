@@ -117,6 +117,8 @@ export const demo = {
       return { path: p, bytes: l.reduce((s, x) => s + x[1] * GB, 0), count: l.length, items: l.map(([n, g, d]) => ({ name: n, path: `${p.replace(/\\$/, '')}\\${n}`, bytes: g * GB, dir: !!d, count: d ? 211 : 1, mtime: now - 90 * day })).sort((x, y) => y.bytes - x.bytes) };
     }
     if (m === 'Elevate') return {};
+    if (m === 'Explain') { await new Promise((r) => setTimeout(r, 900)); return { what: 'A folder in which the program keeps copies of what it has already loaded.', safe: ['yes', 'care', 'no'][a.name.length % 3], why: 'It is made again by itself, only the first start takes a little longer.' }; }
+    if (m === 'Ask') { await new Promise((r) => setTimeout(r, 1200)); return { answer: 'Most of the room is taken by junk and by the Recycle Bin.\nEmpty the bin first, then look at the large files.', open: ['cleanup:bins', 'clutter:large'] }; }
     if (m === 'PickFile') return { path: path('Documents\\Thesis final.docx') };
     if (m === 'Holders') { await new Promise((r) => setTimeout(r, 700)); return { path: a.path, holders: this.quit ? [] : [{ id: '4711', name: 'Microsoft Word', path: 'C:\\Program Files\\Microsoft Office\\WINWORD.EXE', count: 1 }, { id: '812', name: 'Dropbox', path: 'C:\\Program Files\\Dropbox\\Dropbox.exe', count: 2, service: true }] }; }
     if (m === 'Quit') { this.quit = true; return {}; }
