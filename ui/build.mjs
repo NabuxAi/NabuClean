@@ -47,7 +47,7 @@ const opts = {
   bundle: true,
   minify: !watch,
   sourcemap: watch,
-  target: mac ? 'safari16.4' : 'chrome110',
+  target: mac ? 'safari16.1' : 'chrome110',
   jsx: 'automatic',
   jsxImportSource: 'preact',
   loader: { '.woff2': 'file', '.webm': 'file', '.webp': 'file', '.svg': 'dataurl' },

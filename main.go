@@ -72,7 +72,7 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	a := &App{dir: filepath.Join(home, "NabuClean"), exe: exe, ready: make(chan struct{})}
+	a := &App{dir: dataDir(filepath.Join(home, "NabuClean"), exe), exe: exe, ready: make(chan struct{})}
 	if *wait > 0 {
 		waitFor(uint32(*wait), 15*time.Second)
 	}

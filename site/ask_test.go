@@ -71,3 +71,16 @@ func TestTalk(t *testing.T) {
 		t.Errorf("an empty answer: %d", r.Code)
 	}
 }
+
+func TestWrittenBreak(t *testing.T) {
+	for in, want := range map[string]string{
+		`One.\nTwo.`:        "One.\nTwo.",
+		`یک.\nدو.\n`:        "یک.\nدو.\n",
+		`In C:\Users\name.`: `In C:\Users\name.`,
+		"One.\nTwo.":        "One.\nTwo.",
+	} {
+		if got := writtenBreak.ReplaceAllString(in, "\n$1"); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}

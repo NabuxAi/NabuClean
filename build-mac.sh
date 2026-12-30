@@ -1,5 +1,6 @@
 #!/bin/bash
 # Builds NabuClean.app on a Mac with Go, Node and Apple's command line tools:  ./build-mac.sh
+# ./build-mac.sh release  makes it for Intel and Apple processors, with an installer (.pkg) and a portable copy (.zip)
 # It is signed for this computer only. To give it to others it needs a Developer ID and Apple's notarization.
 set -e
 cd "$(dirname "$0")"
@@ -11,7 +12,16 @@ app=out/NabuClean.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 export MACOSX_DEPLOYMENT_TARGET=13.0 CGO_ENABLED=1 CGO_LDFLAGS="-framework UniformTypeIdentifiers"
-go build -trimpath -tags desktop,production,mac -ldflags "-w -s" -o "$app/Contents/MacOS/NabuClean" .
+program="$app/Contents/MacOS/NabuClean"
+make() { go build -trimpath -tags desktop,production,mac -ldflags "-w -s" -o "$1" .; }
+if [ "$1" = release ]; then
+  GOARCH=arm64 make "$program.arm"
+  GOARCH=amd64 make "$program.intel"
+  lipo -create "$program.arm" "$program.intel" -output "$program"
+  rm "$program.arm" "$program.intel"
+else
+  make "$program"
+fi
 
 set=$(mktemp -d)/icon.iconset
 mkdir "$set"
@@ -52,3 +62,24 @@ PLIST
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 du -sh "$app"
+
+if [ "$1" = release ]; then
+  box=$(mktemp -d)
+  mkdir "$box/root" "$box/NabuClean"
+  ditto "$app" "$box/root/NabuClean.app"
+  # without this the installer would follow another copy of the app instead of going to Applications
+  pkgbuild --quiet --analyze --root "$box/root" "$box/parts.plist"
+  plutil -replace 0.BundleIsRelocatable -bool NO "$box/parts.plist"
+  pkgbuild --quiet --root "$box/root" --component-plist "$box/parts.plist" --install-location /Applications \
+    --identifier com.nabuxai.nabuclean --version "$version" "$box/app.pkg"
+  sed "s/VERSION/$version/" installer/mac.xml > "$box/mac.xml"
+  productbuild --quiet --distribution "$box/mac.xml" --package-path "$box" "out/NabuClean-$version-mac-installer.pkg"
+
+  ditto "$app" "$box/NabuClean/NabuClean.app"
+  mkdir "$box/NabuClean/NabuClean-data"
+  cp installer/portable.txt "$box/NabuClean/NabuClean-data/README.txt"
+  rm -f "out/NabuClean-$version-mac-portable.zip"
+  ditto -c -k --norsrc --noextattr --noacl --keepParent "$box/NabuClean" "out/NabuClean-$version-mac-portable.zip"
+  rm -r "$box"
+  (cd out && shasum -a 256 NabuClean-$version-mac-*)
+fi

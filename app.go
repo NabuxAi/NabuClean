@@ -157,3 +157,13 @@ func selfTest(out, dir, only string) error {
 	delete(report, "now")
 	return write()
 }
+
+// dataDir is where settings, the history and fetched versions are kept. A portable copy brings a folder of its own along,
+// right beside the program, and leaves nothing in the usual place.
+func dataDir(usual, program string) string {
+	own := filepath.Join(filepath.Dir(program), "NabuClean-data")
+	if i, err := os.Stat(own); err == nil && i.IsDir() {
+		return own
+	}
+	return usual
+}
