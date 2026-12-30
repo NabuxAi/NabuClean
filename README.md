@@ -27,7 +27,9 @@ A free cleaner for Windows 10 and 11: one window, one round button, one file wit
   drivers, says so before you agree.
 - Temporary files younger than 3 days stay, and so does everything a running program uses. What may be your own work is
   listed by itself and never ticked beforehand.
-- It shows only numbers it measured.
+- Of a cache that a program runs from, that program's part stays. Old versions of programs, packages of projects nobody has
+  touched for a month and the old part of a crowded temp folder are shown, but never ticked beforehand.
+- It shows only numbers it measured. A file with several names counts only when its last name would go.
 - Your files stay on your computer, and so do their names, with one exception that only you can start: sorting a folder
   with AI sends the names, sizes and months of its loose files to our server, which passes them to a language model and
   stores nothing. Sorting by type sends nothing.
@@ -44,6 +46,9 @@ Needs Go 1.26 or newer and Node 22 or newer, on any system:
 `NabuClean.exe -selftest report.json` runs every scan once without a window and writes what it found. It changes nothing
 but a few files of its own. With `-only lens,windows` it looks at these parts alone.
 
+`go run ./cmd/headless -scan cleanup` shows on a Windows PC what the rules find, with all paths. With `-clean` it cleans the
+lines you name, the same way the window does.
+
 ## Where things are
 
     main.go, window.go    the window
@@ -51,5 +56,6 @@ but a few files of its own. With `-only lens,windows` it looks at these parts al
     ui/src                the interface (Preact); ui/art holds the 3D films, ui/sound the sounds
     art                   where both come from: Blender scenes and a small synthesizer
     cmd/devserver         the interface in a browser with a pretend computer
+    cmd/headless          one scan, and if you want one cleaning, without a window
     internal/release      the signed word about a new version; cmd/release publishes one
     site                  the website: the page, the download (for an email address), updates and statistics; site/mirror is its copy in Iran

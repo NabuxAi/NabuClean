@@ -57,7 +57,7 @@ func Digest(r any) any {
 			zip = append(zip, map[string]any{"name": s.Name, "size": s.Size, "bytes": s.Bytes, "game": s.Game, "done": s.Done, "open": s.Open, "icon": s.Icon != ""})
 		}
 		for _, h := range x.Space {
-			space = append(space, map[string]any{"kind": h.Kind, "name": h.Name, "detail": h.Detail, "bytes": h.Bytes, "size": h.Size, "want": h.Want, "busy": h.Busy, "time": h.Time})
+			space = append(space, map[string]any{"kind": h.Kind, "name": h.Name, "detail": h.Detail, "bytes": h.Bytes, "size": h.Size, "want": h.Want, "restart": h.Restart, "busy": h.Busy, "time": h.Time})
 		}
 		for _, i := range x.Menu {
 			menu = append(menu, map[string]any{"name": i.Name, "maker": i.Maker, "where": i.Where, "on": i.On, "known": i.Known, "icon": i.Icon != ""})

@@ -16,19 +16,20 @@ import (
 
 // Hidden is space that no folder shows, and that only Windows itself can give back.
 type Hidden struct {
-	ID     string `json:"id"`
-	Kind   string `json:"kind"` // driver, linux, docker or sleep; restore, search and page are only shown
-	Name   string `json:"name"`
-	Detail string `json:"detail,omitempty"`
-	Path   string `json:"path,omitempty"`
-	Bytes  int64  `json:"bytes"`         // what comes back
-	Size   int64  `json:"size"`          // what it takes now
-	Want   bool   `json:"want"`          // may be chosen without a second thought
-	Fixed  bool   `json:"fixed"`         // nothing for us to do
-	Again  bool   `json:"again"`         // it was switched off by us and can be switched on again
-	Locked bool   `json:"locked"`        // needs administrator rights
-	Busy   bool   `json:"busy"`          // a program that runs now has it open
-	Time   int64  `json:"time,omitzero"` // the day of a driver
+	ID      string `json:"id"`
+	Kind    string `json:"kind"` // driver, linux, docker or sleep; restore, search and page are only shown
+	Name    string `json:"name"`
+	Detail  string `json:"detail,omitempty"`
+	Path    string `json:"path,omitempty"`
+	Bytes   int64  `json:"bytes"`             // what comes back
+	Size    int64  `json:"size"`              // what it takes now
+	Want    bool   `json:"want"`              // may be chosen without a second thought
+	Fixed   bool   `json:"fixed"`             // nothing for us to do
+	Again   bool   `json:"again"`             // it was switched off by us and can be switched on again
+	Locked  bool   `json:"locked"`            // needs administrator rights
+	Busy    bool   `json:"busy"`              // a program that runs now has it open
+	Restart bool   `json:"restart,omitempty"` // it comes back by itself when Windows starts again
+	Time    int64  `json:"time,omitzero"`     // the day of a driver
 }
 
 // ---- old drivers ----------------------------------------------------------------------------------------

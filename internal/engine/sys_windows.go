@@ -99,8 +99,22 @@ func running(p string) bool {
 	return err == windows.ERROR_SHARING_VIOLATION
 }
 
-// programsAlive lists the files of all programs that run now.
-func programsAlive() []string {
+// namesOf tells how many names (hard links) a file has.
+func namesOf(p string) int {
+	h, err := windows.CreateFile(u16(rawPath(p)), windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return 1
+	}
+	defer windows.CloseHandle(h)
+	var i windows.ByHandleFileInformation
+	if windows.GetFileInformationByHandle(h, &i) != nil {
+		return 1
+	}
+	return int(i.NumberOfLinks)
+}
+
+// programsAlive lists the files of all programs that run now. The tests put their own list here.
+var programsAlive = func() []string {
 	var l []string
 	for _, p := range snapshot() {
 		if f := imagePath(p.pid); f != "" {

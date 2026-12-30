@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -94,8 +95,20 @@ type bin struct {
 	bytes, count int64
 }
 
-func running(string) bool     { return false }
-func programsAlive() []string { return nil }
+func running(string) bool { return false }
+
+var programsAlive = func() []string { return nil } // the tests say what "runs"
+
+func namesOf(p string) int {
+	in, err := os.Stat(p)
+	if err != nil {
+		return 1
+	}
+	if s, ok := in.Sys().(*syscall.Stat_t); ok {
+		return int(s.Nlink)
+	}
+	return 1
+}
 
 func recycleBins() func(context.Context, time.Duration) []bin {
 	b := bin{letter: "C"}

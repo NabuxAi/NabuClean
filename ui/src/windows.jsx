@@ -212,7 +212,7 @@ export function windowsView(r, t, ui) {
   const hid = (h) => {
     const k = h.kind === 'sleep' && h.again ? w.k.sleepOff : w.k[h.kind];
     const name = h.kind === 'driver' ? h.name : h.kind === 'linux' ? w.linuxOf(h.name) : h.kind === 'docker' ? 'Docker' : k[0];
-    const sub = h.kind === 'driver' ? w.k.driver(h.detail) : h.kind === 'linux' || h.kind === 'docker' ? [k, w.takes(size(h.size)), h.busy && !h.bytes && w.busy].filter(Boolean).join(' · ') : k[1];
+    const sub = h.kind === 'driver' ? w.k.driver(h.detail) : h.kind === 'linux' || h.kind === 'docker' ? [k, w.takes(size(h.size)), h.busy && !h.bytes && w.busy].filter(Boolean).join(' · ') : h.restart ? w.k.pageLater(size(h.bytes)) : k[1];
     const does = !h.fixed && !h.again && (h.bytes > 0 || h.busy);
     return { id: h.id, raw: h, own: h.kind !== 'driver', name, sub, glyph: GLYPH[h.kind], bytes: h.fixed ? h.size : h.bytes, pick: does, locked: does && h.locked, lock: h.locked, click: h.locked ? admin : undefined, selected: does && h.want && !h.locked, path: h.kind === 'driver' || h.fixed ? null : h.path, right: h.kind === 'driver' && h.time > 0 ? date(h.time) : '', button: h.again ? { label: w.turnOn, run: h.locked ? admin : () => work(['sleep'], [{ id: 'sleep', name, glyph: 'moon' }]) } : SEE[h.kind] ? { label: w.look, run: open(SEE[h.kind]) } : null };
   };
