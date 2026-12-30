@@ -350,10 +350,13 @@ func (e *Engine) crowded(ctx context.Context, t tempEntry, name string, u Item, 
 		return []*rule{line("tmp:"+t.path, name, "git", t.path, t.bytes, t.count, true)}
 	}
 	if deeper == 0 {
+		why := "recent"
 		if t.git {
-			return []*rule{line("tmp:"+t.path, name, "git", t.path, t.bytes, t.count, true)}
+			why = "git"
+		} else if t.busy {
+			why = "open"
 		}
-		return nil
+		return []*rule{line("tmp:"+t.path, name, why, t.path, t.bytes, t.count, true)}
 	}
 	in := spot{dir: t.path, temp: true, age: age, deep: true}
 	var out []*rule
