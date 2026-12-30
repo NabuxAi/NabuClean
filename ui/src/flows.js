@@ -1,7 +1,7 @@
 // What happens after a click. The flows live outside the views, so a scan goes on while you look at another page.
 import { useEffect, useState } from 'preact/hooks';
 import { call, hear, job, wait } from './api.js';
-import { ORDER, SMART } from './modules.js';
+import { MAC, ORDER, SMART } from './modules.js';
 import { T } from './i18n.js';
 import { itemName, itemGlyph } from './names.js';
 import { phase as sound, play } from './sound.js';
@@ -78,7 +78,7 @@ export async function smartScan() {
   const f = S.smart.found;
   set('smart', {
     phase: 'results', active: -1, checked: {
-      cleanup: !!(f.cleanup && f.cleanup.recommended), protection: !!f.protection, performance: !!(f.performance && f.performance.recommended.length), apps: false, clutter: false,
+      cleanup: !!(f.cleanup && f.cleanup.recommended), protection: !!f.protection && !MAC, performance: !!(f.performance && f.performance.recommended.length), apps: false, clutter: false,
     },
   });
 }
@@ -92,6 +92,7 @@ function smartPlan(id) {
     return { args: { items: list.map((i) => i.id), bytes: f.recommended }, list };
   }
   if (id === 'protection') {
+    if (MAC) return null;   // macOS keeps its guards fresh by itself
     const list = [{ id: 'sigs', name: t.tasks.sigs[0], glyph: 'shieldok' }];
     if (f.threats.length) list.push({ id: 'threats', name: t.cards.threats[0], glyph: 'bug' });
     return { args: { items: list.map((i) => i.id) }, list };

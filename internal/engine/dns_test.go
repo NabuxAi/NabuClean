@@ -111,7 +111,7 @@ func TestNameServers(t *testing.T) {
 		}
 	}
 
-	if !canPlayNetwork {
+	if !canPlayNetwork || closedPackages {
 		return
 	}
 	keep := nameServices

@@ -33,6 +33,7 @@ jobs:
         working-directory: ui
       - run: go build -trimpath -tags desktop,production -ldflags "-w -s -H windowsgui" -o out/NabuClean.exe .
         env: { CGO_ENABLED: 0 }
+      - run: go test -count=1 .
       - name: every scan once, nothing is changed
         shell: pwsh
         run: |
@@ -41,5 +42,35 @@ jobs:
           $r = Get-Content out/report.json -Raw | ConvertFrom-Json
           $r.steps | Select-Object module, seconds, error, stopped | Format-Table -AutoSize
           if ($r.steps | Where-Object { $_.error -or $_.stopped }) { exit 1 }
+      - name: install, look and uninstall
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress | Out-Null
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" -V2 -INPUTCHARSET UTF8 -DVERSION=0.0.0 installer/windows.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          $dir = "$env:LOCALAPPDATA\Programs\NabuClean"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NabuClean'
+          $p = Start-Process out/NabuClean-0.0.0-windows-setup.exe -ArgumentList '/S' -PassThru -Wait
+          if ($p.ExitCode -or !(Test-Path "$dir\NabuClean.exe") -or !(Test-Path $key)) { throw 'not installed' }
+          Start-Process "$dir\Uninstall.exe" -ArgumentList '/S',"_?=$dir" -Wait
+          if ((Test-Path "$dir\NabuClean.exe") -or (Test-Path $key)) { throw 'not uninstalled' }
+          Remove-Item out/NabuClean-0.0.0-windows-setup.exe
       - uses: actions/upload-artifact@v7
         with: { name: NabuClean, path: out/, retention-days: 14 }
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - run: mkdir -p out/t && go vet -tags mac ./internal/engine && TMPDIR=$PWD/out/t go test -tags mac -count=1 ./internal/engine
+      - run: ./build-mac.sh
+      - run: CGO_LDFLAGS="-framework UniformTypeIdentifiers" go test -tags mac -count=1 .
+      - name: every scan once, nothing is changed
+        run: |
+          out/NabuClean.app/Contents/MacOS/NabuClean -selftest out/report.json -only cleanup,protection,performance,apps,cloud
+          jq -r '.steps[] | [.module, .seconds, .error, .stopped] | @tsv' out/report.json
+          jq -e '[.steps[] | select(.error or .stopped)] | length == 0' out/report.json

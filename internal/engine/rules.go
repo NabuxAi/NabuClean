@@ -53,6 +53,7 @@ type spot struct {
 	file bool           // dir is a single file
 	only string         // with temp: just this entry
 	kind string         // with temp: just the small files of this ending that may be somebody's own
+	not  *regexp.Regexp // with temp: entries of this name stay
 	deep bool           // with temp: dir is a crowded folder in the temp folder, big entries of it go along
 
 	part   int    // programs may run from here: the parts they use stay, each this many levels below dir
@@ -88,40 +89,99 @@ const bigTemp = 300 << 20
 
 func lower() string { return filepath.Join(filepath.Dir(env("LOCALAPPDATA")), "LocalLow") }
 
+// book collects the rules.
+type book struct {
+	e     *Engine
+	out   []*rule
+	alive func() ([]string, bool)
+}
+
 func (e *Engine) rules() []*rule {
-	var out []*rule
-	add := func(group, id string, selected, admin bool, note string, spots ...spot) *rule {
-		var ok []spot
-		for _, s := range spots {
-			if s.dir == "" || !filepath.IsAbs(s.dir) || e.excluded(s.dir) {
-				continue
-			}
-			if exists(s.dir) {
-				ok = append(ok, s)
-			}
+	b := &book{e: e, alive: sync.OnceValues(programsAlive)}
+	b.places()
+	return b.out
+}
+
+func (b *book) add(group, id string, selected, admin bool, note string, spots ...spot) *rule {
+	var ok []spot
+	for _, s := range spots {
+		if s.dir == "" || !filepath.IsAbs(s.dir) || b.e.excluded(s.dir) {
+			continue
 		}
-		if len(ok) == 0 {
-			return nil
+		if exists(s.dir) {
+			ok = append(ok, s)
 		}
-		r := &rule{group: group, spots: ok, Item: Item{ID: id, Selected: selected, Admin: admin, Note: note, Path: ok[0].dir}}
-		if admin && !elevated() {
-			r.Locked, r.Selected = true, false
-		}
-		out = append(out, r)
-		return r
 	}
+	if len(ok) == 0 {
+		return nil
+	}
+	r := &rule{group: group, spots: ok, Item: Item{ID: id, Selected: selected, Admin: admin, Note: note, Path: ok[0].dir}}
+	if admin && !elevated() {
+		r.Locked, r.Selected = true, false
+	}
+	b.out = append(b.out, r)
+	return r
+}
+
+// app adds the caches of one program. An open one keeps an index of these files: half a cache is worse than none.
+func (b *book) app(a appCache) *rule {
+	r := b.add(a.group, "app:"+a.name, true, false, "", a.spots...)
+	if r == nil {
+		return nil
+	}
+	r.Name = a.name
+	r.Icon = appIcon(a.name)
+	for _, s := range r.spots {
+		if inUse(s.dir) || usedInside(s.dir) {
+			r.Note, r.Locked, r.Selected = "open", true, false
+			break
+		}
+	}
+	return r
+}
+
+// dev adds the store of a developer tool. It is never chosen beforehand: everything in there has to be downloaded again.
+func (b *book) dev(id string, dirs ...string) { b.devParts(id, 1, dirs...) }
+
+// devParts does the same for a store whose independent parts lie depth levels below it. Some tools start programs right
+// out of their store: those parts stay, the rest may go.
+func (b *book) devParts(id string, depth int, dirs ...string) {
+	var s []spot
+	for _, p := range dirs {
+		s = append(s, spot{dir: p, part: depth, links: true})
+	}
+	r := b.add("dev", id, false, false, "again", s...)
+	if r == nil {
+		return
+	}
+	alive, sure := b.alive()
+	for _, s := range r.spots {
+		if !sure || usedInside(s.dir) {
+			r.Note, r.Locked = "open", true
+			return
+		}
+		if len(heldParts(s.dir, depth, alive)) > 0 {
+			r.Note = "partly"
+		}
+	}
+}
+
+func under(base string, more ...string) string {
+	if base == "" {
+		return ""
+	}
+	return filepath.Join(append([]string{base}, more...)...)
+}
+
+// windowsPlaces is the list for Windows.
+func (b *book) windowsPlaces() {
+	add, dev, j := b.add, b.dev, under
 	d := func(p string) spot { return spot{dir: p} }
 	old := func(p string, a time.Duration) spot { return spot{dir: p, age: a} }
 	win, local, roam, data, home := env("SystemRoot"), env("LOCALAPPDATA"), env("APPDATA"), env("ProgramData"), env("USERPROFILE")
 	sysDrive := env("SystemDrive")
 	if sysDrive != "" {
 		sysDrive += string(filepath.Separator)
-	}
-	j := func(base string, more ...string) string {
-		if base == "" {
-			return ""
-		}
-		return filepath.Join(append([]string{base}, more...)...)
 	}
 
 	// --- Windows ---------------------------------------------------------------------------------------
@@ -160,44 +220,13 @@ func (e *Engine) rules() []*rule {
 			continue
 		}
 		seen[a.name] = true
-		if r := add(a.group, "app:"+a.name, true, false, "", a.spots...); r != nil {
-			r.Name = a.name
-			r.Icon = appIcon(a.name)
-			for _, s := range r.spots {
-				if inUse(s.dir) { // an open browser keeps an index of these files: half a cache is worse than none
-					r.Note, r.Locked, r.Selected = "open", true, false
-					break
-				}
-			}
-		}
+		b.app(a)
 	}
 	if r := add("apps", "app:Adobe media", false, false, "again", old(j(roam, "Adobe", "Common", "Media Cache Files"), 30*day), old(j(roam, "Adobe", "Common", "Media Cache"), 30*day)); r != nil {
 		r.Name = "Adobe Media Cache"
 	}
 
 	// --- developer tools: never chosen beforehand, they are only downloaded again --------------------------
-	alive, sure := programsAlive()
-	devParts := func(id string, depth int, dirs ...string) {
-		var s []spot
-		for _, p := range dirs {
-			s = append(s, spot{dir: p, part: depth, links: true})
-		}
-		r := add("dev", id, false, false, "again", s...)
-		if r == nil {
-			return
-		}
-		if !sure {
-			r.Note, r.Locked = "open", true
-			return
-		}
-		for _, s := range r.spots { // some tools start programs right out of their cache: those parts stay, the rest may go
-			if len(heldParts(s.dir, depth, alive)) > 0 {
-				r.Note = "partly"
-				return
-			}
-		}
-	}
-	dev := func(id string, dirs ...string) { devParts(id, 1, dirs...) }
 	many := func(base, pattern string, more ...string) []string { // tools of others keep caches with names like npm-cache-2
 		if base == "" {
 			return nil
@@ -210,7 +239,7 @@ func (e *Engine) rules() []*rule {
 	dev("yarn", j(local, "Yarn", "Cache"), j(local, "Yarn", "Berry", "cache"))
 	dev("pnpm", j(local, "pnpm", "store"), j(local, "pnpm-cache"))
 	dev("pip", j(local, "pip", "cache"))
-	devParts("uv", 2, j(local, "uv", "cache"))
+	b.devParts("uv", 2, j(local, "uv", "cache"))
 	dev("nuget", j(local, "NuGet", "v3-cache"), j(home, ".nuget", "packages"))
 	dev("gradle", j(home, ".gradle", "caches"), j(home, ".gradle", "wrapper", "dists"))
 	dev("cargo", j(home, ".cargo", "registry", "cache"), j(home, ".cargo", "registry", "src"))
@@ -232,8 +261,9 @@ func (e *Engine) rules() []*rule {
 	add("dev", "jetbrains", false, false, "again", jet...)
 
 	// --- what piles up beside the programs and projects of today: shown, never chosen beforehand ------------
+	alive, sure := b.alive()
 	if !sure {
-		return out
+		return
 	}
 	starts := sync.OnceValue(func() string {
 		const own = `Microsoft/Windows/Start Menu/Programs/Startup`
@@ -256,13 +286,12 @@ func (e *Engine) rules() []*rule {
 		}
 	}
 	if home != "" {
-		for _, p := range idleProjects(home, e.excluded, alive) {
+		for _, p := range idleProjects(home, b.e.excluded, alive) {
 			if r := add("dev", "idle:"+p.path, false, false, "idle", p.spots...); r != nil {
 				r.Name, r.Path = p.name, p.path
 			}
 		}
 	}
-	return out
 }
 
 func tempDir() string {

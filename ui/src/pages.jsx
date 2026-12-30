@@ -8,7 +8,7 @@ import { S, act, scan, set, bump, fail } from './flows.js';
 import { call } from './api.js';
 import { itemGlyph, itemName } from './names.js';
 import { ago, date, dateTime, num, size, useT } from './i18n.js';
-import { MODULE } from './modules.js';
+import { MAC, MODULE } from './modules.js';
 import { Board, explain } from './windows.jsx';
 
 const base = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
@@ -146,14 +146,14 @@ export function describe(id, r, t, ui) {
       cards: [
         { key: 'guards', shape: 'tall', trio: ['shieldok', 'wall', 'user'], title: `${num(r.checks.length)} ${c.guards[0]}`, desc: c.guards[1], review: () => ui.open('guards'), reviewLabel: t.review, note: bad.length ? t.protection.found(num(bad.length))[0] : '', bad: true },
         { key: 'health', shape: 'wide', glyph: 'heart', title: c.health[0], desc: sick.length ? `${sick.map((d) => `${d.name} (${d.letters.join(' ')})`).join(t.dir === 'rtl' ? '، ' : ', ')}: ${t.proto.bad(num(sum(sick, (d) => d.errors)))}` : c.health[1], review: () => ui.open('health'), reviewLabel: t.review },
-        { key: 'threats', shape: 'half', glyph: 'bug', title: r.threats.length ? f.count(num(r.threats.length), c.threats[0]) : f.none(c.threats[0]), note: t.proto.last(ago(r.lastQuick)), go: () => ui.run(['quick'], [{ id: 'quick', name: t.proto.quick, glyph: 'bug' }]), goLabel: t.proto.quick },
+        !MAC && { key: 'threats', shape: 'half', glyph: 'bug', title: r.threats.length ? f.count(num(r.threats.length), c.threats[0]) : f.none(c.threats[0]), note: t.proto.last(ago(r.lastQuick)), go: () => ui.run(['quick'], [{ id: 'quick', name: t.proto.quick, glyph: 'bug' }]), goLabel: t.proto.quick },
         r.recent.count > 0 && { key: 'recent', shape: 'half', glyph: 'doc', title: f.count(num(r.recent.count), c.recent[0]), go: () => ui.ask({ title: t.confirmDelete(t.items(num(r.recent.count)), c.recent[0]), text: c.recent[1], yes: t.remove }, () => ui.run(['recent'], [{ id: 'recent', name: c.recent[0], glyph: 'doc' }])), goLabel: t.remove },
       ],
       groups: [
         { id: 'guards', title: c.guards[0], desc: c.guards[1], glyph: 'shieldok', pick: false, fixed: true, right: num(r.checks.length), rows: r.checks.map((k) => { const w = t.checks[k.id]; return { id: k.id, name: w[0] + (k.text && k.id === 'space' ? ` ${k.text}` : ''), sub: k.state === 'ok' ? w[1] : k.state === 'unknown' ? '—' : w[2], glyph: itemGlyph(k), state: k.state === 'unknown' ? null : k.state, right: val(k) || ' ', button: k.uri ? { label: t.open, run: () => call('OpenSettings', { uri: k.uri }).catch(fail) } : null }; }) },
         { id: 'health', title: c.health[0], desc: c.health[1], glyph: 'heart', pick: false, fixed: true, right: num(r.disks.length), rows: r.disks.map((d, i) => ({ id: `disk${i}`, name: `${d.name}`, sub: d.state === 'ok' ? `${t.checks.disk[1]} · ${d.letters.join(' ')}` : `${d.letters.join(' ')} · ${t.proto.bad(num(d.errors))}`, glyph: 'disk', state: d.state, right: `${d.kind} ${size(d.size)}` })) },
-        { id: 'threats', title: c.threats[0], desc: c.threats[1], glyph: 'bug', pick: false, fixed: true, right: num(r.threats.length), rows: r.threats.map((x, i) => ({ id: `t${i}`, name: x.name, sub: x.path, subLtr: true, glyph: 'bug', state: x.active ? 'bad' : 'ok', right: ago(x.time) })) },
-      ],
+        MAC ? null : { id: 'threats', title: c.threats[0], desc: c.threats[1], glyph: 'bug', pick: false, fixed: true, right: num(r.threats.length), rows: r.threats.map((x, i) => ({ id: `t${i}`, name: x.name, sub: x.path, subLtr: true, glyph: 'bug', state: x.active ? 'bad' : 'ok', right: ago(x.time) })) },
+      ].filter(Boolean),
     };
   }, performance: () => {
     const rec = r.tasks.filter((k) => k.recommended);
@@ -163,7 +163,7 @@ export function describe(id, r, t, ui) {
     return {
       head: t.performance.head(), all: () => ui.open('tasks'), allLabel: t.performance.all,
       cards: [
-        { key: 'tasks', shape: 'tall', trio: ['dns', 'disk', 'images'], title: f.recommended(num(rec.length)), desc: c.tasks[1], review: () => ui.open('tasks'), reviewLabel: t.review, go: can.length ? () => ui.run(can.map((k) => k.id), can.map((k) => ({ id: k.id, name: t.tasks[k.id][0], glyph: itemGlyph(k, 'tasks') }))) : null, goLabel: t.run },
+        { key: 'tasks', shape: 'tall', trio: ['dns', 'disk', 'images'], title: MAC && !rec.length ? c.tasks[0] : f.recommended(num(rec.length)), desc: c.tasks[1], review: () => ui.open('tasks'), reviewLabel: t.review, go: can.length ? () => ui.run(can.map((k) => k.id), can.map((k) => ({ id: k.id, name: t.tasks[k.id][0], glyph: itemGlyph(k, 'tasks') }))) : null, goLabel: t.run },
         { key: 'startup', shape: 'wide', glyph: 'rocket', icons: r.startup.filter((s) => s.icon && s.enabled).slice(0, 3).map((s) => s.icon), title: f.startup(num(r.startup.filter((s) => s.enabled).length)), desc: c.startup[1], review: () => ui.open('startup'), reviewLabel: t.review },
         { key: 'processes', shape: 'wide', glyph: 'chip', icons: r.processes.filter((s) => s.icon).slice(0, 3).map((s) => s.icon), title: f.count(num(r.processes.length), c.processes[0]), desc: c.processes[1], review: () => ui.open('processes'), reviewLabel: t.review },
       ],
@@ -176,7 +176,7 @@ export function describe(id, r, t, ui) {
     };
   }, apps: () => {
     const upd = r.updates;
-    const app = (a) => ({ id: a.id, name: a.name, sub: [a.publisher, a.version].filter(Boolean).join(' · '), glyph: 'app', icon: a.icon, bytes: a.bytes, time: a.installed, right: a.installed ? date(a.installed) : ' ', path: a.path, button: { label: t.uninstall, run: () => ui.ask({ title: t.uninstallAsk(a.name), text: t.uninstallText, yes: t.uninstall }, async () => { try { await call('Uninstall', { id: a.id }); } catch (e) { fail(e); } }) } });
+    const app = (a) => ({ id: a.id, name: a.name, sub: [a.publisher, a.version].filter(Boolean).join(' · '), glyph: 'app', icon: a.icon, bytes: a.bytes, time: a.installed, right: a.installed ? date(a.installed) : ' ', path: a.path, button: { label: t.uninstall, run: () => ui.ask({ title: t.uninstallAsk(a.name), text: t.uninstallText, yes: t.uninstall }, async () => { try { await call('Uninstall', { id: a.id }); if (MAC) { r.apps = r.apps.filter((x) => x.id !== a.id); bump(); } } catch (e) { fail(e); } }) } });
     const list = upd.map((u) => ({ id: u.id, name: u.name, glyph: 'app', value: u.available }));
     return {
       head: r.unknown && !upd.length ? t.apps.unknownHead(num(r.apps.length)) : t.apps.head(num(upd.length), num(r.apps.length)), all: () => ui.open('uninstall'), allLabel: t.apps.all,
@@ -283,14 +283,15 @@ export function Activity({ back }) {
   );
 }
 
-const TOOLS = [['cleanup', 'system', 'temp'], ['cleanup', 'browser', 'globe'], ['cleanup', 'bins', 'trash'], ['cleanup', 'dev', 'code'], ['protection', 'guards', 'shieldok'], ['protection', 'health', 'heart'], ['performance', 'tasks', 'bolt'], ['performance', 'startup', 'rocket'], ['performance', 'processes', 'chip'], ['apps', 'uninstall', 'app'], ['apps', 'updates', 'update'], ['windows', 'switches', 'ads'], ['windows', 'squeeze', 'shrink'], ['windows', 'space', 'layers'], ['windows', 'boots', 'power'], ['windows', 'crashes', 'crash'], ['windows', 'names', 'dns'], ['windows', 'menu', 'menu'], ['windows', 'holders', 'held'], ['clutter', 'dups', 'dup'], ['clutter', 'large', 'archive'], ['clutter', 'downloads', 'folder'], ['sort', null, 'spark'], ['sort', 'merge', 'dup'], ['lens', null, 'search'], ['cloud', null, 'cloud']];
+export const TOOLS = [['cleanup', 'system', 'temp'], ['cleanup', 'browser', 'globe'], ['cleanup', 'bins', 'trash'], ['cleanup', 'dev', 'code'], ['protection', 'guards', 'shieldok'], ['protection', 'health', 'heart'], ['performance', 'tasks', 'bolt'], ['performance', 'startup', 'rocket'], ['performance', 'processes', 'chip'], ['apps', 'uninstall', 'app'], ['apps', 'updates', 'update'], ['windows', 'switches', 'ads'], ['windows', 'squeeze', 'shrink'], ['windows', 'space', 'layers'], ['windows', 'boots', 'power'], ['windows', 'crashes', 'crash'], ['windows', 'names', 'dns'], ['windows', 'menu', 'menu'], ['windows', 'holders', 'held'], ['clutter', 'dups', 'dup'], ['clutter', 'large', 'archive'], ['clutter', 'downloads', 'folder'], ['sort', null, 'spark'], ['sort', 'merge', 'dup'], ['lens', null, 'search'], ['cloud', null, 'cloud']].filter(([m]) => !(MAC && m === 'windows'));
+export const toolName = ([m, g], t) => (m === 'sort' ? (g ? t.sort.mergeTitle : t.sort.kindTitle) : g ? (m === 'windows' ? t.win.g : t.cards)[g][0] : t[m].name);
 export function Tools({ open }) {
   const t = useT();
   return (
     <div class="plain toolbox rise">
       <header><h2>{t.tools.name}</h2><p>{t.tools.desc}</p></header>
       <div class="tool-grid nodrag">
-        {TOOLS.map(([m, g, gl], i) => <button key={`${m}${g}`} class="tool lit" style={{ animationDelay: `${i * 22}ms` }} onClick={() => open(m, g)}><Glyph name={gl} tone={m} size={34} /><b>{m === 'sort' ? (g ? t.sort.mergeTitle : t.sort.kindTitle) : g ? (m === 'windows' ? t.win.g : t.cards)[g][0] : t[m].name}</b><small>{t[m].name}</small></button>)}
+        {TOOLS.map(([m, g, gl], i) => <button key={`${m}${g}`} class="tool lit" style={{ animationDelay: `${i * 22}ms` }} onClick={() => open(m, g)}><Glyph name={gl} tone={m} size={34} /><b>{toolName([m, g], t)}</b><small>{t[m].name}</small></button>)}
       </div>
     </div>
   );

@@ -1,0 +1,11 @@
+NabuClean, portable copy
+
+Settings and history stay in this folder. Take the whole folder "NabuClean" with you, on a USB stick for example.
+Without this folder NabuClean keeps them in your user folder like the installed one.
+On a Mac: if nothing appears here, move NabuClean.app out of its folder and back once with the Finder.
+
+نابوکلین، نسخهٔ پورتابل
+
+تنظیمات و تاریخچه در همین پوشه می‌ماند. کل پوشهٔ «NabuClean» را با خودتان ببرید، مثلاً روی فلش.
+اگر این پوشه نباشد، مثل نسخهٔ نصبی در پوشهٔ کاربری شما نگه داشته می‌شود.
+روی مک: اگر چیزی اینجا ساخته نشد، NabuClean.app را یک بار با Finder از پوشه‌اش بیرون ببرید و برگردانید.

@@ -5,6 +5,7 @@ import { Glyph, Line } from './icons.jsx';
 import { digits, num, size, useT, ago } from './i18n.js';
 import { call } from './api.js';
 import { play } from './sound.js';
+import { asks } from './ask.jsx';
 
 export const Check = ({ on, half, locked, onClick, label }) => (
   <button class={`box nodrag ${on ? 'on' : half ? 'half' : ''} ${locked ? 'locked' : ''}`} role="checkbox" aria-checked={half ? 'mixed' : !!on} aria-label={label} disabled={locked} onClick={(e) => { e.stopPropagation(); onClick(); }}>
@@ -91,7 +92,7 @@ export function Manager({ id, title, groups, start, close, act, picked, onPick }
           {!rows.length && <p class="empty">{(!q && g.none) || t.nothing}</p>}
           <div style={{ height: `${(rows.length * H) / 16}rem` }}>
             <div style={{ transform: `translateY(${(W.from * H) / 16}rem)` }}>
-              {rows.slice(W.from, W.to).map((r) => <Row key={r.id} r={r} id={id} on={sel.has(r.id)} flip={() => flip(r)} pick={g.pick !== false && r.pick !== false} gap={reveals} t={t} />)}
+              {rows.slice(W.from, W.to).map((r) => <Row key={r.id} r={r} id={id} on={sel.has(r.id)} flip={() => flip(r)} pick={g.pick !== false && r.pick !== false} gap={reveals} t={t} what={asks(id, g.id)} />)}
             </div>
           </div>
         </div>
@@ -107,7 +108,7 @@ export function Manager({ id, title, groups, start, close, act, picked, onPick }
   );
 }
 
-function Row({ r, id, on, flip, pick, gap, t }) {
+function Row({ r, id, on, flip, pick, gap, t, what }) {
   if (r.head) return <div class="row head"><Glyph name={r.glyph || 'dup'} tone={id} size={22} /><b class="grow" dir="auto">{r.name}</b><span class="dimmer">{r.right}</span>{r.button && <button class="btn tiny nodrag" onClick={r.button.run}>{r.button.label}</button>}</div>;
   const click = r.click || (pick && !r.locked ? flip : undefined);
   return (
@@ -122,6 +123,7 @@ function Row({ r, id, on, flip, pick, gap, t }) {
       {r.time > 0 && !r.right && <span class="dimmer num">{ago(r.time)}</span>}
       {r.bytes > 0 && !r.noSize && <span class="num">{size(r.bytes)}</span>}
       {r.toggle != null && <Toggle on={r.toggle} onClick={r.flip} label={r.name} off={r.locked} />}
+      {what && <button class="mini nodrag" title={t.ask.what} aria-label={`${t.ask.what} ${r.name}`} onClick={(e) => { e.stopPropagation(); what(r); }}><Line name="help" size={16} w={1.8} /></button>}
       {!r.path && gap && <span class="mini" />}
       {r.path && <button class="mini nodrag" title={t.reveal} onClick={(e) => { e.stopPropagation(); call('Reveal', { path: r.path }); }}><Line name="open" size={15} /></button>}
       {r.button && <button class="btn tiny nodrag" disabled={r.button.off} onClick={(e) => { e.stopPropagation(); r.button.run(); }}>{r.button.label}</button>}

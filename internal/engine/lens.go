@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -25,7 +24,7 @@ type tree struct {
 }
 
 func key(p string) string {
-	if runtime.GOOS == "windows" {
+	if anyCase {
 		return strings.ToLower(p)
 	}
 	return p
@@ -265,8 +264,9 @@ func (e *Engine) scanCloud(ctx context.Context, r *reporter, _ jobArgs) (any, er
 			continue
 		}
 		walk(ctx, []string{a.Path}, 4, func(x entry) bool {
-			if x.dir {
-				return !e.excluded(x.path)
+			if x.dir { // the parts of a project or of a photo library only work together
+				whole := closedPackages && (noDups[strings.ToLower(x.name)] || packages.MatchString(x.name))
+				return !whole && !e.excluded(x.path)
 			}
 			// what is online only already, what the user pinned, and tiny files are left alone
 			if x.link || x.cloud || x.pin || x.sys || x.size < 64<<10 {

@@ -7,6 +7,8 @@ import { Spring, FEEL, reduced } from './spring.js';
 import { S, scan, fail } from './flows.js';
 import { call } from './api.js';
 import { num, size, useT } from './i18n.js';
+import { MAC } from './modules.js';
+import { asks } from './ask.jsx';
 
 // Packs circles tightly around the middle: every circle takes the free place touching two others that lies nearest
 // to the centre. The radius follows the sixth root of the size, so small folders stay readable beside huge ones.
@@ -98,6 +100,7 @@ export function LensPick({ start }) {
   );
 }
 
+const what = asks('lens');
 export function LensMap({ root, ask, remove }) {
   const t = useT();
   const [path, setPath] = useState(root);
@@ -108,7 +111,7 @@ export function LensMap({ root, ask, remove }) {
   const [box, setBox] = useState([620, 500]);
   const field = useRef(null);
   const list = useRef(null);
-  const drive = ((S.info && S.info.drives) || []).find((d) => path.toLowerCase().startsWith(d.id.toLowerCase()));
+  const drive = ((S.info && S.info.drives) || []).filter((d) => path.toLowerCase().startsWith(d.id.toLowerCase())).sort((a, b) => b.id.length - a.id.length)[0];
 
   useEffect(() => {
     let live = true;
@@ -133,7 +136,9 @@ export function LensMap({ root, ask, remove }) {
   }, [node]);
   const bubbles = rest.length ? [...shown, { name: t.otherItems, path: '*', bytes: rest.reduce((s, x) => s + x.bytes, 0), other: true }] : shown;
   const spots = useMemo(() => (bubbles.length ? pack(bubbles.map((b) => b.bytes), box[0] - 20, box[1] - 10) : []), [node, box[0], box[1]]);
-  const crumbs = path.split('\\').filter(Boolean);
+  // every step of the way with the folder it leads to
+  const crumbs = MAC ? [[(drive && drive.label) || root, root], ...path.slice(root.length).split('/').filter(Boolean).map((c, i, l) => [c, `${root === '/' ? '' : root}/${l.slice(0, i + 1).join('/')}`])]
+    : path.split('\\').filter(Boolean).map((c, i, l) => [c, l.slice(0, i + 1).join('\\') + (i === 0 ? '\\' : '')]);
   const chosen = [...sel.values()];
   const bytes = chosen.reduce((s, x) => s + x.bytes, 0);
   const used = drive ? 1 - drive.free / drive.total : 0;
@@ -143,13 +148,14 @@ export function LensMap({ root, ask, remove }) {
       <aside>
         <div class="panel lens-drive"><div class="lr"><b>{drive ? `${drive.label || t.drives} (${drive.letter})` : path}</b>{drive && <small>{t.used(size(drive.total - drive.free), size(drive.total))}</small>}</div><span class="meter"><i style={{ width: `${(used - share) * 100}%` }} /><i class="pink" style={{ width: `${share * 100}%` }} /></span></div>
         <div class="panel lens-list">
-          <div class="lens-head"><Glyph name="folder" tone="lens" size={38} /><span class="two grow"><b dir="auto">{crumbs[crumbs.length - 1] || path}</b><small>{node ? `${size(node.bytes)}  |  ${t.items(num(node.count))}` : t.loading}</small></span></div>
+          <div class="lens-head"><Glyph name="folder" tone="lens" size={38} /><span class="two grow"><b dir="auto">{crumbs.length ? crumbs[crumbs.length - 1][0] : path}</b><small>{node ? `${size(node.bytes)}  |  ${t.items(num(node.count))}` : t.loading}</small></span></div>
           <div class="rows nodrag" ref={list}>
             {items.slice(0, 400).map((x) => (
               <div key={x.path} class={`row lit slimrow ${sel.has(x.path) ? 'sel' : ''} ${hover === x.path ? 'hover' : ''}`} onPointerEnter={() => setHover(x.path)} onPointerLeave={() => setHover(null)} onClick={() => (x.dir ? go(x.path) : toggle(x))}>
                 <Check on={sel.has(x.path)} locked={x.protected} onClick={() => toggle(x)} label={x.name} />
                 <Glyph name={x.dir ? 'folder' : kindOf(x.name)} tone="lens" size={24} />
                 <b class="grow" dir="auto">{x.name}</b>
+                <button class="mini nodrag" title={t.ask.what} aria-label={`${t.ask.what} ${x.name}`} onClick={(e) => { e.stopPropagation(); what(x); }}><Line name="help" size={16} w={1.8} /></button>
                 <span class="dimmer num">{x.denied ? t.noAccess : size(x.bytes)}</span>
               </div>
             ))}
@@ -161,7 +167,7 @@ export function LensMap({ root, ask, remove }) {
         <div class="crumbs nodrag" dir="ltr">
           <button class="sq" disabled={hist[1] === 0} onClick={() => step(-1)}><Line name="back" size={14} w={2.6} /></button>
           <button class="sq" disabled={hist[1] >= hist[0].length - 1} onClick={() => step(1)}><Line name="next" size={14} w={2.6} /></button>
-          {crumbs.map((c, i) => <button key={i} class="crumb" onClick={() => { const p = crumbs.slice(0, i + 1).join('\\') + (i === 0 ? '\\' : ''); if (p !== path) go(p); }}><Glyph name={i ? 'folder' : 'disk'} tone="lens" size={15} />{c}{i < crumbs.length - 1 && <i>›</i>}</button>)}
+          {crumbs.map(([c, p], i) => <button key={i} class="crumb" onClick={() => { if (p !== path) go(p); }}><Glyph name={i ? 'folder' : 'disk'} tone="lens" size={15} />{c}{i < crumbs.length - 1 && <i>›</i>}</button>)}
         </div>
         <div class="field-b" ref={field}>
           {bubbles.map((b, i) => <Bubble key={`${path}|${b.path}`} b={b} i={i} spot={spots[i]} other={b.other} sel={sel.has(b.path)} hover={hover === b.path} setHover={setHover} open={go} toggle={toggle} />)}

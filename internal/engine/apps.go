@@ -44,6 +44,7 @@ type program struct {
 	command  string // the program's own uninstaller
 	picture  string
 	location string
+	sign     string // the name a Mac knows it by, such as com.apple.Safari
 }
 
 func (e *Engine) scanApps(ctx context.Context, r *reporter, a jobArgs) (any, error) {
