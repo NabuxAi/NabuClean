@@ -186,7 +186,14 @@ func linuxDisk(f io.ReaderAt) (used, room int64, err error) {
 	if blocks <= 0 || free < 0 || free > blocks {
 		return 0, 0, errDisk
 	}
-	return (blocks - free) * size, blocks * size, nil
+	used = (blocks - free) * size
+	// The table of all files that could ever be is set aside at once, sixteen gigabytes for a disk of a terabyte, and
+	// counts as used. In the .vhdx it takes room only for the files that are really there.
+	most, left, each := int64(le.Uint32(s[0:])), int64(le.Uint32(s[0x10:])), int64(le.Uint16(s[0x58:]))
+	if empty := left * each; left <= most && empty < used {
+		used -= empty
+	}
+	return used, blocks * size, nil
 }
 
 func guidText(b []byte) string {

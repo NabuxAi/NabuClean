@@ -92,6 +92,9 @@ func TestLeftovers(t *testing.T) {
 	p.put("Users/Me/Projects/new/package-lock.json", 10)
 	p.put("Users/Me/Projects/new/src/index.js", 10, true)
 	works := p.put("Users/Me/Projects/new/node_modules/a/index.js", mb)
+	p.put("Users/Me/Projects/mono/.git/index", 10, true)
+	p.put("Users/Me/Projects/mono/apps/web/package-lock.json", 10)
+	part := p.put("Users/Me/Projects/mono/apps/web/node_modules/a/index.js", mb)
 	p.put("Users/Me/Projects/bare/package.json", 10)
 	bare := p.put("Users/Me/Projects/bare/node_modules/mine.js", mb)
 	clock = func() time.Time { return time.Now().Add(40 * day) }
@@ -112,7 +115,7 @@ func TestLeftovers(t *testing.T) {
 	if got["uv"].Note != "partly" {
 		t.Errorf("note of uv: %q", got["uv"].Note)
 	}
-	for _, id := range []string{pilot("0.7.0-beta.17"), pilot("0.7.0-beta.19"), "idle:" + p.path("Users/Me/Projects/new"), "idle:" + p.path("Users/Me/Projects/bare"), "old:" + p.path(local+"nvm/v18.1.0")} {
+	for _, id := range []string{pilot("0.7.0-beta.17"), pilot("0.7.0-beta.19"), "idle:" + p.path("Users/Me/Projects/new"), "idle:" + p.path("Users/Me/Projects/bare"), "idle:" + p.path("Users/Me/Projects/mono/apps/web"), "old:" + p.path(local+"nvm/v18.1.0")} {
 		if i, ok := got[id]; ok {
 			t.Errorf("must not be offered: %+v", i)
 		}
@@ -128,7 +131,7 @@ func TestLeftovers(t *testing.T) {
 			t.Errorf("still there: %s", f)
 		}
 	}
-	for _, f := range []string{used, base, other, v17, v19, node, src, works, bare} {
+	for _, f := range []string{used, base, other, v17, v19, node, src, works, bare, part} {
 		if !exists(f) {
 			t.Errorf("must stay: %s", f)
 		}
@@ -185,6 +188,8 @@ func TestCrowdedTemp(t *testing.T) {
 	p.put(temp+"claude/two/repo/.git/HEAD", 10)
 	fresh := p.put(temp+"claude/three/now.bin", 10, true)
 	mine := big(temp+"claude/four/film.mp4", 350<<20)
+	film := big(temp+"claude/s/0443/out/film.mp4", 350<<20) // a gathering inside the gathering
+	p.put(temp+"claude/s/0444/repo/.git/HEAD", 10)
 	repo := big(temp+"clone/pack.bin", 400<<20)
 	p.put(temp+"clone/.git/HEAD", 10)
 
@@ -202,7 +207,13 @@ func TestCrowdedTemp(t *testing.T) {
 	if i := got["tmp:"+p.path(temp+"claude/four")]; i.Note != "own" || i.Selected {
 		t.Errorf("own work has a line of its own: %+v", i)
 	}
-	p.job("run", "cleanup", map[string]any{"items": []string{in, "tmp:" + p.path(temp+"clone")}})
+	if i := got["tmp:"+p.path(temp+"claude/s/0443")]; i.Note != "own" || i.Locked || i.Selected {
+		t.Errorf("a big old workplace two levels down: %+v", i)
+	}
+	p.job("run", "cleanup", map[string]any{"items": []string{in, "tmp:" + p.path(temp+"clone"), "tmp:" + p.path(temp+"claude/s/0443")}})
+	if exists(film) {
+		t.Error("the chosen workplace is still there")
+	}
 	if exists(old) {
 		t.Error("the old part is still there")
 	}

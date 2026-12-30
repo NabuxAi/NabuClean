@@ -256,6 +256,10 @@ func isRebuilt(name string) bool {
 	return slices.ContainsFunc(rebuilt, func(r rebuildable) bool { return strings.EqualFold(r.dir, name) })
 }
 
+func isPart(name string) bool {
+	return slices.Contains([]string{"apps", "packages", "services"}, strings.ToLower(name))
+}
+
 type idleProject struct {
 	name, path string
 	last       time.Time
@@ -266,8 +270,8 @@ type idleProject struct {
 // folder or AppData.
 func idleProjects(home string, skip func(string) bool, alive []string) []idleProject {
 	var out []idleProject
-	var look func(dir string, depth int)
-	look = func(dir string, depth int) {
+	var look func(dir string, depth int, repo time.Time)
+	look = func(dir string, depth int, repo time.Time) {
 		list, err := readDir(dir)
 		if err != nil || skip(dir) {
 			return
@@ -275,6 +279,11 @@ func idleProjects(home string, skip func(string) bool, alive []string) []idlePro
 		have := map[string]entry{}
 		for _, x := range list {
 			have[strings.ToLower(x.name)] = x
+		}
+		if _, ok := have[".git"]; ok { // a part of a bigger project sleeps only when the whole of it does
+			if t := lastWork(dir, list); t.After(repo) {
+				repo = t
+			}
 		}
 		p := idleProject{name: filepath.Base(dir), path: dir}
 		for _, r := range rebuilt {
@@ -291,7 +300,12 @@ func idleProjects(home string, skip func(string) bool, alive []string) []idlePro
 			p.spots = append(p.spots, spot{dir: x.path, self: true, links: true, asleep: dir})
 		}
 		if len(p.spots) > 0 {
-			p.last = lastWork(dir, list)
+			if p.last = lastWork(dir, list); repo.After(p.last) {
+				p.last = repo
+			}
+			if up := filepath.Base(filepath.Dir(dir)); depth < 5 && isPart(up) { // apps\web says little, whose web is it
+				p.name = filepath.Base(filepath.Dir(filepath.Dir(dir))) + " · " + p.name
+			}
 			if clock().Sub(p.last) > idleAge {
 				out = append(out, p)
 			}
@@ -304,10 +318,10 @@ func idleProjects(home string, skip func(string) bool, alive []string) []idlePro
 			if !x.dir || x.link || x.cloud || strings.HasPrefix(n, ".") || n == "appdata" || n == "vendor" || isRebuilt(n) {
 				continue
 			}
-			look(x.path, depth-1)
+			look(x.path, depth-1, repo)
 		}
 	}
-	look(home, 5)
+	look(home, 5, time.Time{})
 	return out
 }
 

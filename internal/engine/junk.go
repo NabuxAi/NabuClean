@@ -252,7 +252,7 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 							continue
 						}
 						if !t.free(s.age) {
-							l := e.crowded(ctx, s, t, u.Item)
+							l := e.crowded(ctx, t, t.name, u.Item, s.age, 2)
 							mu.Lock()
 							extra = append(extra, l...)
 							mu.Unlock()
@@ -339,31 +339,35 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 // crowded looks into a big folder of the temp folder that has to stay as a whole, because something in it is new or under
 // version control. Often it is a gathering of many small workplaces, and the old ones among them may go. What stays is
 // shown as well, so that nobody wonders where the room went. Nothing of it is chosen beforehand.
-func (e *Engine) crowded(ctx context.Context, s spot, t tempEntry, u Item) []*rule {
-	if !t.dir || t.link || t.bytes < bigTemp || s.deep {
+func (e *Engine) crowded(ctx context.Context, t tempEntry, name string, u Item, age time.Duration, deeper int) []*rule {
+	if !t.dir || t.link || t.bytes < bigTemp {
 		return nil
 	}
 	line := func(id, name, note, path string, bytes, count int64, locked bool, spots ...spot) *rule {
 		return &rule{group: "system", bytes: bytes, spots: spots, Item: Item{ID: id, Name: name, Bytes: bytes, Count: count, Note: note, Path: path, Admin: u.Admin, Locked: u.Locked || locked}}
 	}
 	if exists(filepath.Join(t.path, ".git")) {
-		return []*rule{line("tmp:"+t.path, t.name, "git", t.path, t.bytes, t.count, true)}
+		return []*rule{line("tmp:"+t.path, name, "git", t.path, t.bytes, t.count, true)}
 	}
-	in := spot{dir: t.path, temp: true, age: s.age, deep: true}
+	if deeper == 0 {
+		if t.git {
+			return []*rule{line("tmp:"+t.path, name, "git", t.path, t.bytes, t.count, true)}
+		}
+		return nil
+	}
+	in := spot{dir: t.path, temp: true, age: age, deep: true}
 	var out []*rule
 	var bytes, count int64
 	for _, x := range tempEntries(ctx, in) {
 		switch {
 		case e.excluded(x.path):
-		case !x.free(s.age):
-			if x.git && x.bytes >= bigTemp {
-				out = append(out, line("tmp:"+x.path, t.name+" · "+x.name, "git", x.path, x.bytes, x.count, true))
-			}
+		case !x.free(age):
+			out = append(out, e.crowded(ctx, x, name+" · "+x.name, u, age, deeper-1)...)
 		case x.own:
 			if x.bytes >= bigTemp {
 				one := in
 				one.only = x.name
-				out = append(out, line("tmp:"+x.path, t.name+" · "+x.name, "own", x.path, x.bytes, x.count, false, one))
+				out = append(out, line("tmp:"+x.path, name+" · "+x.name, "own", x.path, x.bytes, x.count, false, one))
 			}
 		default:
 			bytes += x.bytes
@@ -371,7 +375,7 @@ func (e *Engine) crowded(ctx context.Context, s spot, t tempEntry, u Item) []*ru
 		}
 	}
 	if bytes >= 50<<20 {
-		out = append(out, line("tmpin:"+t.path, t.name, "inside", t.path, bytes, count, false, in))
+		out = append(out, line("tmpin:"+t.path, name, "inside", t.path, bytes, count, false, in))
 	}
 	return out
 }
