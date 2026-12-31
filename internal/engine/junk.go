@@ -316,6 +316,15 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 				u.Bytes += b
 				u.Count += n
 			}
+			if u.Note == "partly" && u.Count == 0 { // the programs that run use all of it: the line stays and says so
+				for _, s := range u.spots {
+					s.part = 0
+					b, n := s.measure(ctx, r.on)
+					u.Bytes += b
+					u.Count += n
+				}
+				u.Note, u.Locked = "open", true
+			}
 			u.bytes = u.Bytes
 			r.bytes.Add(u.Bytes)
 		}()

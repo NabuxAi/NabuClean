@@ -210,6 +210,23 @@ func TestPathsIn(t *testing.T) {
 	}
 }
 
+// A cache of which every part is in use is shown with its size, but cannot be cleaned.
+func TestCacheFullyInUse(t *testing.T) {
+	p := newPC(t)
+	f := p.put("Users/Me/AppData/Local/uv/cache/archive-v0/aaaaaaaa1/tool.exe", 1<<20)
+	old := programsAlive
+	programsAlive = func() ([]string, bool) { return []string{f}, true }
+	defer func() { programsAlive = old }()
+	res, _ := p.job("scan", "cleanup", nil)
+	if i := items(res.(Cleanup))["uv"]; !i.Locked || i.Note != "open" || i.Bytes != 1<<20 {
+		t.Errorf("uv: %+v", i)
+	}
+	p.job("run", "cleanup", map[string]any{"items": []string{"uv"}})
+	if !exists(f) {
+		t.Error("a running program was removed")
+	}
+}
+
 func TestSharedFiles(t *testing.T) {
 	p := newPC(t)
 	a := p.put("Users/Me/AppData/Local/uv/cache/archive-v0/aaaaaaaa1/big.bin", 1<<20)
