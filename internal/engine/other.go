@@ -93,8 +93,9 @@ type bin struct {
 
 func (b bin) name() string { return b.letter + ":" }
 
-func running(string) bool     { return false }
-func programsAlive() []string { return nil }
+func running(string) bool { return false }
+
+var programsAlive = func() ([]string, bool) { return nil, true } // the tests say what "runs"
 
 func recycleBins() func(context.Context, time.Duration) []bin {
 	b := bin{letter: "C"}

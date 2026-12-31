@@ -89,12 +89,13 @@ func usedInside(dir string) bool {
 
 func running(p string) bool { return heldOpen(p) }
 
-func programsAlive() []string {
+// programsAlive lists the programs that run now. Files that node or python work with are told by usedInside.
+var programsAlive = func() ([]string, bool) {
 	var l []string
 	for _, p := range processList() {
 		l = append(l, p.path)
 	}
-	return l
+	return l, len(l) > 0
 }
 
 func heldBy(err error) bool { return err == errOpen }

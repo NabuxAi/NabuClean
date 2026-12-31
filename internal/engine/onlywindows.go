@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -140,3 +141,17 @@ func regDelete(user bool, path, name string) error {
 func regHas(user bool, path string) bool   { _, ok := regRead(user, path, ""); return ok }
 func regMake(user bool, path string) error { return regWrite(user, path, "", "") }
 func regDrop(user bool, path string) error { return regDelete(user, path, "") }
+
+func runKeys() string { return "" }
+
+// namesOf tells how many names (hard links) a file has.
+func namesOf(p string) int {
+	in, err := os.Stat(p)
+	if err != nil {
+		return 1
+	}
+	if s, ok := in.Sys().(*syscall.Stat_t); ok {
+		return int(s.Nlink)
+	}
+	return 1
+}

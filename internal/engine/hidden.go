@@ -16,19 +16,20 @@ import (
 
 // Hidden is space that no folder shows, and that only Windows itself can give back.
 type Hidden struct {
-	ID     string `json:"id"`
-	Kind   string `json:"kind"` // driver, linux, docker or sleep; restore, search and page are only shown
-	Name   string `json:"name"`
-	Detail string `json:"detail,omitempty"`
-	Path   string `json:"path,omitempty"`
-	Bytes  int64  `json:"bytes"`         // what comes back
-	Size   int64  `json:"size"`          // what it takes now
-	Want   bool   `json:"want"`          // may be chosen without a second thought
-	Fixed  bool   `json:"fixed"`         // nothing for us to do
-	Again  bool   `json:"again"`         // it was switched off by us and can be switched on again
-	Locked bool   `json:"locked"`        // needs administrator rights
-	Busy   bool   `json:"busy"`          // a program that runs now has it open
-	Time   int64  `json:"time,omitzero"` // the day of a driver
+	ID      string `json:"id"`
+	Kind    string `json:"kind"` // driver, linux, docker or sleep; restore, search and page are only shown
+	Name    string `json:"name"`
+	Detail  string `json:"detail,omitempty"`
+	Path    string `json:"path,omitempty"`
+	Bytes   int64  `json:"bytes"`             // what comes back
+	Size    int64  `json:"size"`              // what it takes now
+	Want    bool   `json:"want"`              // may be chosen without a second thought
+	Fixed   bool   `json:"fixed"`             // nothing for us to do
+	Again   bool   `json:"again"`             // it was switched off by us and can be switched on again
+	Locked  bool   `json:"locked"`            // needs administrator rights
+	Busy    bool   `json:"busy"`              // a program that runs now has it open
+	Restart bool   `json:"restart,omitempty"` // it comes back by itself when Windows starts again
+	Time    int64  `json:"time,omitzero"`     // the day of a driver
 }
 
 // ---- old drivers ----------------------------------------------------------------------------------------
@@ -185,7 +186,14 @@ func linuxDisk(f io.ReaderAt) (used, room int64, err error) {
 	if blocks <= 0 || free < 0 || free > blocks {
 		return 0, 0, errDisk
 	}
-	return (blocks - free) * size, blocks * size, nil
+	used = (blocks - free) * size
+	// The table of all files that could ever be is set aside at once, sixteen gigabytes for a disk of a terabyte, and
+	// counts as used. In the .vhdx it takes room only for the files that are really there.
+	most, left, each := int64(le.Uint32(s[0:])), int64(le.Uint32(s[0x10:])), int64(le.Uint16(s[0x58:]))
+	if empty := left * each; left <= most && empty < used {
+		used -= empty
+	}
+	return used, blocks * size, nil
 }
 
 func guidText(b []byte) string {

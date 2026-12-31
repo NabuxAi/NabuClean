@@ -293,8 +293,21 @@ func hibernation(ctx context.Context, r *reporter, on bool) error {
 // onlyShown are the big ones that are better left to Windows' own windows.
 func onlyShown(put func(Hidden)) {
 	m := memoryNow()
-	if in, err := os.Lstat(env("SystemDrive") + `\pagefile.sys`); err == nil && in.Size() > max(16<<30, m.Total) {
-		put(Hidden{ID: "page", Kind: "page", Path: env("SystemDrive") + `\pagefile.sys`, Size: in.Size(), Fixed: true})
+	page := env("SystemDrive") + `\pagefile.sys`
+	if in, err := os.Lstat(page); err == nil {
+		won := int64(0)
+		if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management`, registry.QUERY_VALUE|registry.WOW64_64KEY); err == nil {
+			if l, _, err := k.GetStringsValue("PagingFiles"); err == nil {
+				won = pageAfterRestart(l, env("SystemDrive"), in.Size())
+			}
+			k.Close()
+		}
+		if won < 1<<30 {
+			won = 0
+		}
+		if won > 0 || in.Size() > max(16<<30, m.Total) {
+			put(Hidden{ID: "page", Kind: "page", Path: page, Bytes: won, Size: in.Size(), Fixed: true, Restart: won > 0})
+		}
 	}
 	for _, f := range []string{"Windows.db", "Windows.edb"} {
 		p := filepath.Join(env("ProgramData"), `Microsoft\Search\Data\Applications\Windows`, f)

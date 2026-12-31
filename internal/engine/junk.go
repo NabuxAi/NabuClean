@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -36,6 +37,14 @@ func (t tempEntry) free(age time.Duration) bool {
 	return !t.git && !t.busy && clock().Sub(t.newest) > age
 }
 func (t tempEntry) apart() bool { return t.bytes >= bigTemp || t.own }
+
+// goesWith says whether an entry belongs to the line of s itself, or has one of its own.
+func (t tempEntry) goesWith(s spot) bool {
+	if s.deep {
+		return !t.own
+	}
+	return !t.apart()
+}
 
 // kind is the ending of a small file that may be somebody's own. Some programs leave dozens of them, and they share a line.
 func (t tempEntry) kind() string {
@@ -130,6 +139,38 @@ func (t *tempEntry) look(ctx context.Context, dir string, depth int) {
 	}
 }
 
+// staying gives what must stay in s now: programs may have started since the scan.
+func (s spot) staying() (hold []string, all bool) {
+	if s.part == 0 && s.asleep == "" {
+		return nil, false
+	}
+	alive, ok := programsAlive()
+	if !ok || usedInside(s.dir) {
+		return nil, true
+	}
+	if s.asleep != "" && awake(s.asleep, alive) {
+		return nil, true
+	}
+	if s.part > 0 {
+		hold = heldParts(s.dir, s.part, alive)
+	}
+	return hold, false
+}
+
+// awake says that all of this has to stay because of a program that runs now.
+func (u *rule) awake() bool {
+	for _, s := range u.spots {
+		if _, all := s.staying(); !all {
+			return false
+		}
+	}
+	return len(u.spots) > 0
+}
+
+func among(l []string, p string) bool {
+	return slices.ContainsFunc(l, func(q string) bool { return samePath(p, q) })
+}
+
 func (s spot) keeps(x entry) bool {
 	if s.age > 0 && !x.dir && clock().Sub(x.fresh()) < s.age {
 		return true
@@ -156,12 +197,20 @@ func (s spot) measure(ctx context.Context, seen func(string)) (bytes, count int6
 		}
 		return 0, 0
 	}
+	hold, all := s.staying()
+	if all {
+		return 0, 0
+	}
 	var mu sync.Mutex
+	var names shared
 	walk(ctx, []string{s.dir}, 4, func(x entry) bool {
-		if s.keeps(x) {
+		if s.keeps(x) || among(hold, x.path) {
 			return false
 		}
 		if !x.dir {
+			if s.links {
+				names.add(x)
+			}
 			mu.Lock()
 			bytes += x.size
 			count++
@@ -172,6 +221,9 @@ func (s spot) measure(ctx context.Context, seen func(string)) (bytes, count int6
 		}
 		return true
 	}, nil)
+	if s.links {
+		bytes = names.bytes()
+	}
 	return bytes, count
 }
 
@@ -215,7 +267,14 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 					}
 					lines := map[string]*rule{}
 					for _, t := range list {
-						if !t.free(s.age) || e.excluded(t.path) {
+						if e.excluded(t.path) {
+							continue
+						}
+						if !t.free(s.age) {
+							l := e.crowded(ctx, t, t.name, u.Item, s.age, 2)
+							mu.Lock()
+							extra = append(extra, l...)
+							mu.Unlock()
 							continue
 						}
 						if t.apart() {
@@ -257,6 +316,15 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 				u.Bytes += b
 				u.Count += n
 			}
+			if u.Note == "partly" && u.Count == 0 { // the programs that run use all of it: the line stays and says so
+				for _, s := range u.spots {
+					s.part = 0
+					b, n := s.measure(ctx, r.on)
+					u.Bytes += b
+					u.Count += n
+				}
+				u.Note, u.Locked = "open", true
+			}
 			u.bytes = u.Bytes
 			r.bytes.Add(u.Bytes)
 		}()
@@ -294,6 +362,53 @@ func (e *Engine) scanCleanup(ctx context.Context, r *reporter, _ jobArgs) (any, 
 	}
 	e.keep(ctx, func() { e.junk = kept })
 	return res, nil
+}
+
+// crowded looks into a big folder of the temp folder that has to stay as a whole, because something in it is new or under
+// version control. Often it is a gathering of many small workplaces, and the old ones among them may go. What stays is
+// shown as well, so that nobody wonders where the room went. Nothing of it is chosen beforehand.
+func (e *Engine) crowded(ctx context.Context, t tempEntry, name string, u Item, age time.Duration, deeper int) []*rule {
+	if !t.dir || t.link || t.bytes < bigTemp {
+		return nil
+	}
+	line := func(id, name, note, path string, bytes, count int64, locked bool, spots ...spot) *rule {
+		return &rule{group: "system", bytes: bytes, spots: spots, Item: Item{ID: id, Name: name, Bytes: bytes, Count: count, Note: note, Path: path, Admin: u.Admin, Locked: u.Locked || locked}}
+	}
+	if exists(filepath.Join(t.path, ".git")) {
+		return []*rule{line("tmp:"+t.path, name, "git", t.path, t.bytes, t.count, true)}
+	}
+	if deeper == 0 {
+		why := "recent"
+		if t.git {
+			why = "git"
+		} else if t.busy {
+			why = "open"
+		}
+		return []*rule{line("tmp:"+t.path, name, why, t.path, t.bytes, t.count, true)}
+	}
+	in := spot{dir: t.path, temp: true, age: age, deep: true}
+	var out []*rule
+	var bytes, count int64
+	for _, x := range tempEntries(ctx, in) {
+		switch {
+		case e.excluded(x.path):
+		case !x.free(age):
+			out = append(out, e.crowded(ctx, x, name+" · "+x.name, u, age, deeper-1)...)
+		case x.own:
+			if x.bytes >= bigTemp {
+				one := in
+				one.only = x.name
+				out = append(out, line("tmp:"+x.path, name+" · "+x.name, "own", x.path, x.bytes, x.count, false, one))
+			}
+		default:
+			bytes += x.bytes
+			count += x.count
+		}
+	}
+	if bytes >= 50<<20 {
+		out = append(out, line("tmpin:"+t.path, name, "inside", t.path, bytes, count, false, in))
+	}
+	return out
 }
 
 func (e *Engine) runCleanup(ctx context.Context, r *reporter, a jobArgs) (any, error) {
@@ -343,6 +458,9 @@ func (e *Engine) runCleanup(ctx context.Context, r *reporter, a jobArgs) (any, e
 				}
 				e.wipeSpot(ctx, s, gone, skipped)
 			}
+			if r.bytes.Load() == start && u.bytes > 0 && ctx.Err() == nil && u.awake() { // a program came to life since the scan
+				err = errOpen
+			}
 		}
 		before += u.bytes
 		r.at(float64(before) / float64(total))
@@ -391,7 +509,7 @@ func (e *Engine) wipeSpot(ctx context.Context, s spot, gone func(entry), skipped
 			if ctx.Err() != nil {
 				return
 			}
-			if !t.free(s.age) || e.excluded(t.path) || (s.only == "" && t.apart() && (s.kind == "" || t.kind() != s.kind)) {
+			if !t.free(s.age) || e.excluded(t.path) || (s.only == "" && !t.goesWith(s) && (s.kind == "" || t.kind() != s.kind)) {
 				continue
 			}
 			if t.dir && !t.link {
@@ -403,6 +521,11 @@ func (e *Engine) wipeSpot(ctx context.Context, s spot, gone func(entry), skipped
 			}
 		}
 	default:
-		wipe(ctx, s.dir, s.self, true, func(x entry) bool { return s.keeps(x) || e.excluded(x.path) }, gone, skipped)
+		hold, all := s.staying()
+		if all {
+			skipped(s.dir)
+			return
+		}
+		wipe(ctx, s.dir, s.self, true, func(x entry) bool { return s.keeps(x) || among(hold, x.path) || e.excluded(x.path) }, gone, skipped)
 	}
 }

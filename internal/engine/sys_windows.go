@@ -99,15 +99,84 @@ func running(p string) bool {
 	return err == windows.ERROR_SHARING_VIOLATION
 }
 
-// programsAlive lists the files of all programs that run now.
-func programsAlive() []string {
+// namesOf tells how many names (hard links) a file has.
+func namesOf(p string) int {
+	h, err := windows.CreateFile(u16(rawPath(p)), windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return 1
+	}
+	defer windows.CloseHandle(h)
+	var i windows.ByHandleFileInformation
+	if windows.GetFileInformationByHandle(h, &i) != nil {
+		return 1
+	}
+	return int(i.NumberOfLinks)
+}
+
+// programsAlive lists the files of all programs that run now and the paths in their command lines. It says no when
+// Windows does not tell the command lines: then nobody knows what is in use, and nothing that may be is touched. The
+// tests put their own list here.
+var programsAlive = func() ([]string, bool) {
+	aliveNow.Lock()
+	defer aliveNow.Unlock()
+	if time.Since(aliveNow.at) < 2*time.Second {
+		return aliveNow.list, true
+	}
 	var l []string
 	for _, p := range snapshot() {
 		if f := imagePath(p.pid); f != "" {
 			l = append(l, f)
 		}
 	}
-	return l
+	rows, err := ask(10*time.Second, `root\cimv2`, "SELECT CommandLine FROM Win32_Process", "CommandLine")
+	if err != nil || len(rows) == 0 {
+		return l, false
+	}
+	seen := map[string]bool{}
+	for _, r := range rows {
+		c, _ := r["CommandLine"].(string)
+		for _, p := range pathsIn(c) {
+			if p = filepath.Clean(p); seen[p] {
+				continue
+			}
+			seen[p] = true
+			l = append(l, p)
+			if strings.Contains(p, "~") { // the short form of a path
+				if q := longPath(p); q != "" {
+					l = append(l, q)
+				}
+			}
+		}
+	}
+	aliveNow.list, aliveNow.at = l, time.Now()
+	return l, true
+}
+
+var aliveNow struct {
+	sync.Mutex
+	list []string
+	at   time.Time
+}
+
+// runKeys gives the commands that the registry starts with Windows.
+func runKeys() string {
+	var s strings.Builder
+	for _, root := range []registry.Key{registry.CURRENT_USER, registry.LOCAL_MACHINE} {
+		for _, p := range []string{`Software\Microsoft\Windows\CurrentVersion\Run`, `Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run`} {
+			k, err := registry.OpenKey(root, p, registry.QUERY_VALUE|registry.WOW64_64KEY)
+			if err != nil {
+				continue
+			}
+			names, _ := k.ReadValueNames(-1)
+			for _, n := range names {
+				if v, _, err := k.GetStringValue(n); err == nil {
+					s.WriteString(expand(v) + "\n")
+				}
+			}
+			k.Close()
+		}
+	}
+	return s.String()
 }
 
 func known(id *windows.KNOWNFOLDERID) string {

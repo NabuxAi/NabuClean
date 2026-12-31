@@ -74,6 +74,15 @@ func TestLinuxDisk(t *testing.T) {
 	if err != nil || used != 1000*4096 || room != (5<<32+1000)*4096 {
 		t.Errorf("used %d of %d, %v", used, room, err)
 	}
+	// a table of files that is almost empty takes no room in the .vhdx
+	full := vhdx(5<<20, 1<<20)
+	h := full[3<<20+1024:]
+	binary.LittleEndian.PutUint32(h[0:], 64<<20)
+	binary.LittleEndian.PutUint32(h[0x10:], 60<<20)
+	binary.LittleEndian.PutUint16(h[0x58:], 256)
+	if used, _, err := linuxDisk(bytes.NewReader(full)); err != nil || used != 4<<20*4096-60<<20*256 {
+		t.Errorf("used %d with an empty table, %v", used, err)
+	}
 	for _, bad := range [][]byte{nil, make([]byte, 4<<20), disk[:200<<10], disk[:3<<20+100]} {
 		if _, _, err := linuxDisk(bytes.NewReader(bad)); err == nil {
 			t.Error("not a disk, but no error")
